@@ -2,7 +2,7 @@
 
 Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.org/).
 
-## Unreleased
+## 0.7.13
 
 - **The report no longer suggests `.aiignore` rules the folder already has.**
   A first run on a folder whose `.aiignore` already said `dist/` printed
