@@ -2,6 +2,19 @@
 
 Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.org/).
 
+## Unreleased
+
+- **The report no longer suggests `.aiignore` rules the folder already has.**
+  A first run on a folder whose `.aiignore` already said `dist/` printed
+  `Suggested .aiignore: dist/`, while `--write` on the same tree had nothing to
+  add for `dist/`. The report now drops a suggestion when an identical line is
+  already in the file, which is the comparison `--write` makes, so the two
+  answers agree. The match is exact: `dist` and `dist/` are different rules, and
+  a `!` line does not count as the rule it cancels. `--write` now says
+  `.aiignore already covers every suggestion.` whenever the file exists with
+  rules and nothing needs adding, instead of `Nothing to suggest for this
+  directory.`
+
 ## 0.7.12
 
 - **`--explain` names the `!` rule that kept a path.** With `.aiignore` set to
