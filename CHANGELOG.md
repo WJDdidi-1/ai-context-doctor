@@ -2,6 +2,11 @@
 
 Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.org/).
 
+## Unreleased
+
+- **CI now also runs the smoke tests on Node 26**, which entered LTS on
+  2026-10-28. The supported range is unchanged: Node 18 or newer.
+
 ## 0.7.13
 
 - **The report no longer suggests `.aiignore` rules the folder already has.**
