@@ -114,7 +114,7 @@ Or install it once:
 npm install -g ai-context-doctor
 ```
 
-Requires Node.js 18 or newer.
+Requires Node.js 22 or newer.
 
 ## Usage
 
