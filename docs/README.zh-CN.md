@@ -116,7 +116,7 @@ npx ai-context-doctor
 npm install -g ai-context-doctor
 ```
 
-需要 Node.js 18 或更新版本。
+需要 Node.js 22 或更新版本。
 
 ## 用法
 

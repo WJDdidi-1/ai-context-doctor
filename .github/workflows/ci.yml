@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        node: [18, 20, 22, 24, 26]
+        node: [22, 24, 26]
     steps:
       - uses: actions/checkout@v4
 
@@ -39,18 +39,18 @@ jobs:
       - name: Check package contents
         run: npm run pack:check
 
-  # macOS arm64 runners are capacity constrained. Requesting all four Node
-  # versions at once can leave one job unacquired until GitHub times it out
-  # ("The job was not acquired by Runner of type hosted", run 41489729400).
-  # Queue the same matrix one job at a time rather than dropping coverage.
+  # The macOS arm64 runners (macos-latest) were cancelled for capacity even
+  # with one job queued at a time ("The job was not acquired by Runner of type
+  # hosted", runs 41489729400 and 46523414125). Run on the Intel runner and
+  # keep queueing one job at a time. arm64 is no longer covered in CI.
   smoke-macos:
-    name: Smoke (macos-latest, Node ${{ matrix.node }})
-    runs-on: macos-latest
+    name: Smoke (macos-15-intel, Node ${{ matrix.node }})
+    runs-on: macos-15-intel
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
-        node: [18, 20, 22, 24, 26]
+        node: [22, 24, 26]
     steps:
       - uses: actions/checkout@v4
 

@@ -4,8 +4,15 @@ Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.
 
 ## Unreleased
 
+- **Node 18 and Node 20 are no longer supported**: `engines.node` is now
+  `>=22`. Both lines have reached end of life (18 on 2025-04-30, 20 on
+  2026-04-30) and are dropped from the CI matrix. Node 20 may still work, but
+  it is no longer tested or supported.
 - **CI now also runs the smoke tests on Node 26**, which entered LTS on
-  2026-10-28. The supported range is unchanged: Node 18 or newer.
+  2026-10-28. The smoke matrix is Node 22, 24 and 26.
+- **The macOS smoke job runs on `macos-15-intel`** instead of `macos-latest`
+  (Apple Silicon), whose runners were repeatedly cancelled for capacity.
+  Apple Silicon is no longer covered by CI.
 
 ## 0.7.13
 
