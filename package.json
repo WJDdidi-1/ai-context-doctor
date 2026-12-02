@@ -1,6 +1,6 @@
 {
   "name": "ai-context-doctor",
-  "version": "0.7.13",
+  "version": "0.8.0",
   "description": "Find the files your AI coding agent should not read before sending it your repo.",
   "license": "Apache-2.0",
   "bin": {
@@ -46,7 +46,10 @@
     "developer-tools",
     "local-first",
     "repository",
-    "library"
+    "library",
+    "aiignore",
+    "context-window",
+    "token-budget"
   ],
   "main": "lib/index.js",
   "types": "lib/index.d.ts",

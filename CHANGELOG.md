@@ -2,7 +2,7 @@
 
 Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.org/).
 
-## Unreleased
+## 0.8.0
 
 - **Node 18 and Node 20 are no longer supported**: `engines.node` is now
   `>=22`. Both lines have reached end of life (18 on 2025-04-30, 20 on
