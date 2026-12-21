@@ -299,7 +299,7 @@ dsh plugin --profile web add dsh-aiignore
 - **Lockfile**：一份清单里的 23 个名字，包括 `package-lock.json`、`pnpm-lock.yaml`、`yarn.lock`、`Cargo.lock`、`go.sum`、`Gemfile.lock`、`poetry.lock`、`uv.lock`、`composer.lock`、`Package.resolved`、`pubspec.lock`、`flake.lock`。
 - **日志**：`*.log`
 - **不算噪音**：超过 1 MB 的单个文件。它只被列为「被力度的体积上限挡住」，不扣分。
-- **需要检查**：不像源码也不像文档、但名字像凭证的文件（`.env*`、`secrets.env`、`credentials.json`、`*.pem`、`*.key`），以及带配置扩展名的 `deploy*` 文件。`.env.example` 会被识别成模板，标记为通常可以分享。
+- **需要检查**：不像源码也不像文档、但名字像凭证的文件（`.env*`、`secrets.env`、`credentials.json`、`*.pem`、`*.key`），以及部署脚本：名字是 `deploy*`、`*deploy` 或 `deployment*`，扩展名是脚本类（`deploy.sh`、`deploy.py`）或配置类（`deploy.json`），或者没有扩展名（`bin/deploy`）。不是脚本的代码（`src/deployment.go`、`lib/deployer.ts`）和文档目录下的任何文件永远不算。`.env.example` 会被识别成模板，标记为通常可以分享。
 - **不遍历**：`.git/`、`node_modules/`、`.venv/`、`venv/`、`__pycache__/`、`vendor/`
 
 如果你发现 AI Context Doctor 应该理解的仓库噪音模式，可以提交一个 [context noise example issue](https://github.com/WJDdidi-1/ai-context-doctor/issues/new?template=context-noise-example.md)。

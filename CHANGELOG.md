@@ -29,9 +29,20 @@ Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.
   The bare `dist/` is only suggested when every directory of that name is pure
   output; otherwise the exact path is. A leading `/` now anchors a pattern to
   the scanned root.
-- **Source and documentation files are never "environment-like" or a
-  "deployment script"** (`Lib/secrets.py`, `credentials.go`, docs under
-  `docs/deploying/`). `Make.dist` is not an environment template.
+- **Source and documentation files are never "environment-like"**
+  (`Lib/secrets.py`, `credentials.go`). `Make.dist` is not an environment
+  template.
+- **A "deployment script" is named by its own file name, not by `deploy`
+  somewhere in the path** (0.8.0 labelled `docs/deploying/gunicorn.rst`). The
+  name is `deploy*`, `*deploy` or `deployment*`, compared case-insensitively
+  word by word (`-`, `_` and `.` separate words), with a script extension
+  (`sh`, `bash`, `zsh`, `ksh`, `csh`, `tcsh`, `fish`, `ps1`, `bat`, `cmd`, `py`,
+  `rb`, `pl`, `raku`, `p6`, `pl6`, `lua`, `tcl`, `awk`), a configuration
+  extension (`deploy.json`, `deployment.yaml`) or none (`bin/deploy`):
+  `deploy.sh`, `scripts/deploy.py` and `deployment.py` keep the review hint.
+  Code that is not a script (`src/deployment.go`, `lib/deployer.ts`,
+  `deploy.js`) is never one, whatever it is called, and neither is anything
+  under a documentation directory or with a documentation extension.
 - **15 more lockfile names** (`Cargo.lock`, `go.sum`, `Gemfile.lock`,
   `Pipfile.lock`, `poetry.lock`, `uv.lock`, `composer.lock`, `mix.lock`,
   `Package.resolved`, `Podfile.lock`, `pubspec.lock`, `packages.lock.json`,

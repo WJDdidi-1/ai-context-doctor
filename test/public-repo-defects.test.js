@@ -287,7 +287,7 @@ test('defect 4: source and documentation files are never "environment-like" beca
   }
 });
 
-test('defect 6: documentation and source files are never a "deployment script"', (t) => {
+test('defect 6: documentation and compiled-source files are never a "deployment script"', (t) => {
   const root = makeDir({
     'docs/deploying/gunicorn.rst': 'Gunicorn\n',
     'docs/howto/deployment/asgi/index.txt': 'ASGI\n',
@@ -301,8 +301,12 @@ test('defect 6: documentation and source files are never a "deployment script"',
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
   const report = scan(root);
-  // Only a deploy* name with a configuration extension (or none) carries the label.
-  assert.deepEqual(report.review.map((item) => item.path).sort(), ['bin/deploy', 'deploy.json', 'deploy/deployment.yaml']);
+  // A deploy* name carries the label with a configuration extension, a script
+  // extension (`deploy.sh`, `scripts/deploy.py`) or none. The two files under
+  // docs/ and the note under src/ never do.
+  assert.deepEqual(report.review.map((item) => item.path).sort(), [
+    'bin/deploy', 'deploy.json', 'deploy.sh', 'deploy/deployment.yaml', 'scripts/deploy.py'
+  ]);
   assert.equal(classifyPath('deploy/README.md', 10).review, undefined);
 });
 
