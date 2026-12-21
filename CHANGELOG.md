@@ -40,8 +40,10 @@ Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.
   template.
 - **A "deployment script" is named by its own file name, not by `deploy`
   somewhere in the path** (0.8.0 labelled `docs/deploying/gunicorn.rst`). The
-  name is `deploy*`, `*deploy` or `deployment*`, compared case-insensitively
-  word by word (`-`, `_` and `.` separate words), with a script extension
+  name starts with a word `deploy*` or `deployment*` or has a word that ends
+  with `deploy`, compared case-insensitively (`-`, `_` and `.` separate
+  words; a `deployment` that is not the first word, as in a Kubernetes
+  `typha-deployment.yaml` manifest, is not one), with a script extension
   (`sh`, `bash`, `zsh`, `ksh`, `csh`, `tcsh`, `fish`, `ps1`, `bat`, `cmd`, `py`,
   `rb`, `pl`, `raku`, `p6`, `pl6`, `lua`, `tcl`, `awk`), a configuration
   extension (`deploy.json`, `deployment.yaml`) or none (`bin/deploy`):
