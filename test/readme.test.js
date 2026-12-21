@@ -71,10 +71,34 @@ test('both READMEs show the same report example', () => {
   assert.deepEqual(en, zh);
 });
 
+// On a CRLF checkout every line of the demo repository is one byte longer,
+// and the output quotes sizes (`16.7 KB`, `1.50 MB`). The expected output is
+// then taken from a copy of the demo repository with LF line ends — the bytes
+// the README block was generated from.
+function expectedDemoBlock() {
+  const demo = path.join(root, 'demo-ai-context-noise-repo');
+  const crlf = fs.readFileSync(path.join(demo, 'coverage', 'lcov.info')).includes(Buffer.from('\r\n'));
+  if (!crlf) return blocks.demoBlock();
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'acd-readme-demo-'));
+  try {
+    const copy = path.join(parent, 'demo-ai-context-noise-repo');
+    fs.cpSync(demo, copy, { recursive: true });
+    for (const entry of fs.readdirSync(copy, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const file = path.join(entry.parentPath, entry.name);
+      // latin1 in and out: the bytes stay as they are, only CRLF becomes LF.
+      fs.writeFileSync(file, Buffer.from(fs.readFileSync(file).toString('latin1').replace(/\r\n/g, '\n'), 'latin1'));
+    }
+    return blocks.cut(blocks.outputFor('./demo-ai-context-noise-repo', parent));
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true });
+  }
+}
+
 for (const [name, demoHeading] of blocks.READMES) {
   test(`${name}: the demo output block is the CLI's output on the demo repository`, () => {
     const markdown = read(name);
-    assert.equal(blocks.blockAfter(markdown, demoHeading), lf(blocks.demoBlock()));
+    assert.equal(blocks.blockAfter(markdown, demoHeading), lf(expectedDemoBlock()));
   });
 }
 
