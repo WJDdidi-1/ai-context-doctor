@@ -11,6 +11,12 @@ const { projectionPath, readProjection, conversationReport } = await import('../
 
 const SESSION = 'session-11111111-2222-3333-4444-555555555555';
 
+// The conversation report's relative paths carry the platform's separator
+// (`path.relative` gives backslashes on Windows). Compare them as POSIX
+// paths, so the suite holds on Windows too, where it runs since `npm test`
+// includes it.
+const posix = (value) => value.split('\\').join('/');
+
 function makeHome() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'aicd-conv-'));
   const workspace = path.join(home, 'work');
@@ -103,8 +109,8 @@ test('noise reads are named, cost score, and become the suggested rules', () => 
   const report = conversationReport(SESSION, { home });
   assert.equal(report.score < 100, true, 'a noisy read has to cost something');
   assert.equal(report.noise.length, 1);
-  assert.equal(report.noise[0].relativePath, 'dist/bundle.min.js');
-  assert.equal(report.noise[0].path, 'dist/bundle.min.js');
+  assert.equal(posix(report.noise[0].relativePath), 'dist/bundle.min.js');
+  assert.equal(posix(report.noise[0].path), 'dist/bundle.min.js');
   assert.equal(report.noiseBytes, 4000);
   assert.deepEqual(report.suggestedAiignore, ['dist/']);
 });
@@ -134,7 +140,7 @@ test('what a rule keeps out is scored separately from what the conversation read
   assert.equal(after.score, off.score, 'the reads already happened');
   assert.equal(after.effectiveScore, 100);
   assert.equal(after.coveredBytes, 4000);
-  assert.deepEqual(after.covered.map((entry) => entry.path), ['dist/bundle.min.js']);
+  assert.deepEqual(after.covered.map((entry) => posix(entry.path)), ['dist/bundle.min.js']);
   assert.equal(after.covered[0].reason, 'listed in .aiignore');
 
   // The counter on the protection page is the size of the whole conversation,

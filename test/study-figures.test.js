@@ -88,11 +88,19 @@ test('the study document carries the measured status counts and tracked-output c
 
 test('the measured build of the fixture is a commit of this branch', (t) => {
   const { spawnSync } = require('child_process');
+  const git = (args) => spawnSync('git', args, { cwd: root });
   // A packed install has no git repository to ask.
-  if (spawnSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: root }).status !== 0) {
+  if (git(['rev-parse', '--is-inside-work-tree']).status !== 0) {
     t.skip('not a git checkout');
     return;
   }
-  const contains = spawnSync('git', ['cat-file', '-e', `${study.measuredBuild}^{commit}`], { cwd: root });
+  // CI (actions/checkout) is a shallow clone of one commit: the measured build
+  // is in the branch's history but not in what the checkout can see. The
+  // field stays in the fixture as a note of where the figures come from.
+  if (git(['rev-parse', '--is-shallow-repository']).stdout.toString().trim() === 'true') {
+    t.skip('shallow clone: the measured build is not in view');
+    return;
+  }
+  const contains = git(['cat-file', '-e', `${study.measuredBuild}^{commit}`]);
   assert.equal(contains.status, 0, `${study.measuredBuild} is not a commit here`);
 });

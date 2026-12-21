@@ -16,7 +16,12 @@ const blocks = require('../scripts/readme-output-blocks');
 
 const root = path.join(__dirname, '..');
 const bin = path.join(root, 'bin', 'ai-context-doctor.js');
-const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+// A Windows checkout carries CRLF line ends (git's autocrlf converts the
+// text files on checkout). Every document and every captured output is read
+// with LF before a block is looked up or compared, so the tests do not
+// depend on the platform's line ends.
+const lf = (text) => String(text).replace(/\r\n/g, '\n');
+const read = (name) => lf(fs.readFileSync(path.join(root, name), 'utf8'));
 const SECTIONS = [
   ['README.md', '### JSON output', '## Use it from code'],
   ['docs/README.zh-CN.md', '### JSON 输出', '## 在代码里调用']
@@ -69,7 +74,7 @@ test('both READMEs show the same report example', () => {
 for (const [name, demoHeading] of blocks.READMES) {
   test(`${name}: the demo output block is the CLI's output on the demo repository`, () => {
     const markdown = read(name);
-    assert.equal(blocks.blockAfter(markdown, demoHeading), blocks.demoBlock());
+    assert.equal(blocks.blockAfter(markdown, demoHeading), lf(blocks.demoBlock()));
   });
 }
 
