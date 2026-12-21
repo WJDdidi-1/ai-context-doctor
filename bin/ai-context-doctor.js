@@ -352,12 +352,20 @@ if (report.review.length === 0) {
   }
 }
 console.log('');
-// What each suggested rule does at this strength; the lines below read both.
+// What each suggested rule does at this strength. Every rule is in exactly
+// one of three classes, and both the lines under the suggestions and the
+// reason `--write` gives read them: it would hold back files that reach the
+// model today, or every file it matches is held back by the strength, or
+// every file it matches is held back already but at least one only by a
+// rule the folder has in .aiignore.
 const effects = report.suggestionEffects.rules;
 const holdsBack = effects.filter((effect) => effect.newlyBlockedFiles > 0);
 const alreadyBlocked = effects.filter((effect) =>
   effect.newlyBlockedFiles === 0 && effect.matchedFiles > 0 && effect.blockedByStrength === effect.matchedFiles);
+const coveredByRule = effects.filter((effect) =>
+  effect.newlyBlockedFiles === 0 && effect.matchedFiles > 0 && effect.blockedByStrength < effect.matchedFiles);
 const plural = (count) => (count === 1 ? '' : 's');
+const matches = (count) => (count === 1 ? 'matches' : 'match');
 console.log('Suggested .aiignore:');
 if (report.suggestedAiignore.length === 0) {
   console.log('No suggestions yet.');
@@ -396,7 +404,7 @@ if (report.suggestedAiignore.length === 0) {
       console.log(
         count === effects.length
           ? `At strength ${strength.level} the strength already blocks these files: writing them changes nothing that reaches the model.`
-          : `At strength ${strength.level} the strength already blocks the files ${count} of the rules above ${count === 1 ? 'matches' : 'match'}: writing ${count === 1 ? 'it' : 'them'} changes nothing that reaches the model.`
+          : `At strength ${strength.level} the strength already blocks the files ${count} of the rules above ${matches(count)}: writing ${count === 1 ? 'it' : 'them'} changes nothing that reaches the model.`
       );
     }
   }
@@ -419,14 +427,27 @@ if (writeResult) {
   } else {
     console.log(`Added ${writeResult.added.length} rule(s) to ${relative}.`);
   }
-  // Why the number stays depends on the same two cases as the lines under the
-  // suggestions, so it is read from them rather than asserted.
+  // Why the number stays is read from the same three classes as the lines
+  // under the suggestions, one clause per class that is present. One blanket
+  // clause for a mix said "the strength already blocks those files" in a
+  // folder where the user's own `*.key` held back two of the three rules.
   if (writeResult.added.length > 0 && report.suggestedRulesChangeTheScore !== true) {
     const files = report.suggestionEffects.newlyBlockedFiles;
-    const why = holdsBack.length > 0
-      ? `: the ${files} file${plural(files)} they ${writeResult.dryRun ? 'would hold' : 'hold'} back cost no points`
-      : alreadyBlocked.length > 0 ? ': the strength already blocks those files' : '';
-    console.log(`They do not change the score at strength ${strength.level}${why}.`);
+    const clauses = [];
+    if (holdsBack.length > 0) {
+      clauses.push(`the ${files} file${plural(files)} they ${writeResult.dryRun ? 'would hold' : 'hold'} back cost no points`);
+    }
+    if (alreadyBlocked.length > 0) {
+      clauses.push(alreadyBlocked.length === effects.length
+        ? 'the strength already blocks those files'
+        : `the strength already blocks the files ${alreadyBlocked.length} of the rules above ${matches(alreadyBlocked.length)}`);
+    }
+    if (coveredByRule.length > 0) {
+      clauses.push(coveredByRule.length === effects.length
+        ? 'a rule already in .aiignore blocks those files'
+        : `${coveredByRule.length} of the rules above ${matches(coveredByRule.length)} only files a rule already in .aiignore blocks`);
+    }
+    console.log(`They do not change the score at strength ${strength.level}${clauses.length > 0 ? `: ${clauses.join(', and ')}` : ''}.`);
   }
 }
 
