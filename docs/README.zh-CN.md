@@ -31,7 +31,7 @@ Size: 1.50 MB in 8 files · not scored: an agent reads a subset.
 
 AI Context Health: 78/100
   Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
-Status: Fixable noise found
+Status: A little fixable noise found
 Where the points go:
   context noise          --21.7 / 60
   binary payloads        -    0 / 20
@@ -42,26 +42,7 @@ What reaches the model: 100/100
 
 Blocked from the model:
 - coverage/lcov.info           16.7 KB   build · category rule at strength 3 (Balanced)
-- data/export.json             1.00 MB   large · file > 1.00 MB at strength 3 (Balanced)
-- dist/app.bundle.js          106.9 KB   build · category rule at strength 3 (Balanced)
-- logs/dev.log                 18.4 KB   log · category rule at strength 3 (Balanced)
-- package-lock.json            35.2 KB   lockfile · category rule at strength 3 (Balanced)
-
-Large files over 1 MB: 1 (1.00 MB) · not noise, not scored
-
-Context noise estimate:
-12% likely noise
-88% likely useful source context
-
-Top context waste:
-1. dist/                      106.9 KB   generated build output
-2. package-lock.json           35.2 KB   lockfile
-3. logs/dev.log                18.4 KB   local log file
-4. coverage/                   16.7 KB   test coverage output
-
-Review before sharing:
-- .env.example             environment template (usually safe to share)
-
+…
 Suggested .aiignore:
 *.log
 package-lock.json
@@ -126,7 +107,7 @@ Run this before asking your coding agent to inspect a larger repo.
 | 仓库 | 默认强度：之前 → 之后 | 强度 `Off`（只靠规则）：之前 → 之后 | `Off` 下放行的 KB：之前 → 之后 |
 | --- | --- | --- | --- |
 | `facebook/react` | 94 → 94 | 54 → 83 | 40,172 → 33,606 |
-| `vercel/next.js` | 80 → 80 | 78 → 80 | 162,083 → 156,267 |
+| `vercel/next.js` | 80 → 80 | 78 → 80 | 162,083 → 156,393 |
 | `spring-projects/spring-boot` | 99 → 99 | 99 → 99 | 35,142 → 34,836 |
 | `golang/go` | 95 → 95 | 96 → 96 | 137,894 → 137,857 |
 | `psf/requests` | 80 → 80 | 80 → 80 | 4,347 → 4,333 |
@@ -145,7 +126,7 @@ Run this before asking your coding agent to inspect a larger repo.
 | `What reaches the model` | 应用 `.aiignore` 规则和当前力度之后，模型实际会看到的分数和字节数。 |
 | `Blocked from the model` | 最多列出五个被挡的文件，以及各自的类别和做出决定的规则或力度阈值。 |
 | `Where the points go` | 分数背后的各个计分项，低分因此可以解释。 |
-| `Status:` | 把最大的非零计分项翻译成一句话：有噪音、二进制占主导，或者干净。噪音项为 0 时绝不会说噪音；不满 64 KB 或不满 5 个文件时显示 `Too little to judge`。 |
+| `Status:` | 把最大的非零计分项翻译成一句话。只有该项失分达到上限的一半，才用强措辞（`Fixable noise found`、`Binary files dominate what reaches the model`）；不到一半时用 `A little fixable noise found` 或 `A few binary files reach the model`。噪音项为 0 时绝不会说噪音；不满 64 KB 或不满 5 个文件时显示 `Too little to judge`。 |
 | `Top context waste` | 体积最大的五个噪音来源，以及各自被标出来的原因。 |
 | `Review before sharing` | 看起来像凭证或部署脚本的文件。**工具没有说它们一定是密钥**，只是提醒你：把这个仓库贴进聊天窗口之前先看一眼。 |
 | `Suggested .aiignore` | 可以直接复制进忽略文件的行。工具不会替你写。 |
@@ -249,16 +230,63 @@ npx ai-context-doctor --write
 npx ai-context-doctor ./some-repo --json
 ```
 
-返回 `repo`、`healthScore`、`effectiveScore`、`status`、`noisePercent`、`usefulPercent`、`scannedBytes`、`scannedFiles`、`allowedBytes`、`allowedFiles`、`blockedFiles`、`blockedBytes`、`topNoise`、`review`、`suggestedAiignore`、`scoreBreakdown`、`scoreLost`，以及 `strength` / `strengthLabel`（这次评分用的力度，方便两次运行对比）、`suggestedRulesChangeTheScore`（写出这些建议规则在当前力度下是否真的会改变分数——默认力度 3 下通常不会，因为力度本身已经挡住了那些类别，命令行会直接说出来）；触发扫描上限时还会带 `truncated: true`。
+返回 `schemaVersion`、`repo`、`scannedFiles`、`scannedBytes`、`healthScore`、`status`、`noisePercent`、`usefulPercent`、`topNoise`、`scoreBreakdown`（健康分背后的计分项：`noise`、`binary`、`actionable`）、`scoreLost`、`effectiveScore`、`effectiveScoreWithoutRules`、`rulesChangeTheScore`、`suggestedRulesChangeTheScore`、`suggestedRulesPoints`、`actionableRules`、`effectiveBreakdown`、`effectiveLost`、`blockedBytes`、`blockedFiles`、`allowedBytes`、`allowedFiles`、`largestBytes`、`binaryBytes`、`size`、`largeFiles`、`unknownOutput`、`gitMetadata`、`blocked`、`blockedDetails`（别名 `blockedReasons`：逐文件一条，带 `rule`、`matchedRule`、`category`、`level`、`levelLabel`、`blockedBy`、`source`，因力度被挡时还有 `levelReason` / `limitBytes`）、`review`、`suggestedAiignore`、`tokenEstimate`，以及 `strength` / `strengthLabel`（这次评分用的力度，方便两次运行对比）。`size`、`largeFiles` 和 `unknownOutput` 只报告、不计分：`unknownOutput` 是构建目录下没有任何证据、说不清是不是产物的文件数。默认力度 3 下写建议规则通常不会改变分数——力度本身已经挡住了那些类别——命令行会直接说出来，而不是暗示这个文件有用。触发扫描上限时还会带 `truncated: true`。
 
-`blocked` 里每个路径标签都带 `rule`（匹配到的规则文本，力度挡住时为 `null`）、`category`、`level` / `levelLabel` 和 `blockedBy`（`rule` 或 `level`），`files` 再列出该标签下的每个文件。`blockedDetails` / `blockedReasons` 则是逐文件的完整列表：`path`、`bytes`、`reason`、`category`、`rule` / `matchedRule`、`blockedBy` / `source`、`level` / `levelLabel`；因大小被挡时还带 `levelReason: "size"` 与 `limitBytes`，因类别被挡时是 `levelReason: "category"`。这样一条 `dist/app.js` 记录能直接回答「哪条规则、哪一类、哪一档力度」。
+`blocked` 里每个路径标签都带 `rule`（匹配到的规则文本，力度挡住时为 `null`）、`category`、`level` / `levelLabel` 和 `blockedBy`（`rule` 或 `level`），`files` 再列出该标签下的每个文件。这样一条 `dist/app.js` 记录能直接回答「哪条规则、哪一类、哪一档力度」。
 
 加上 `--write` 时会多一个 `write` 对象：`path`、`created`、`added`、`written`、`dryRun`。
+
+在一个没有 git 元数据的小仓库上——六个源码文件、一个 `package-lock.json`、一个 `dist/`（里面有产物 `app.min.js` 和一个普通脚本 `app.js`）、一个 `deploy.sh` 和一张 2 KB 的 logo——运行 `npx ai-context-doctor ./some-repo --json`，输出是：
+
+```json
+{
+  "schemaVersion": 2,
+  "repo": "some-repo",
+  "scannedFiles": 12,
+  "scannedBytes": 175438,
+  "healthScore": 96,
+  "status": "A little fixable noise found",
+  "noisePercent": 3,
+  "usefulPercent": 97,
+  "topNoise": [{"path": "package-lock.json", "bytes": 2840, "reason": "lockfile"}, {"path": "dist/", "bytes": 2048, "reason": "generated build output"}],
+  "scoreBreakdown": [{"id": "noise", "label": "context noise", "hint": "likely-unneeded text in the repository: generated output, lockfiles, logs, generated source", "weight": 60, "lost": 3.7, "points": 6.2, "share": 2.8, "bytes": 4888, "detail": [{"id": "large", "label": "large", "bytes": 2048, "share": 1.2}, {"id": "lockfile", "label": "lockfile", "bytes": 2840, "share": 1.6}]}, {"id": "binary", "label": "binary payloads", "hint": "bytes an LLM cannot read as text", "weight": 20, "lost": 0.4, "points": 1.9, "share": 1.2, "bytes": 2048, "detail": null}, {"id": "actionable", "label": "actionable rules", "hint": "noise a suggested rule would remove and the default strength does not already block", "weight": 15, "lost": 0, "points": 0, "share": 0, "bytes": 0, "detail": []}],
+  "scoreLost": 4.1,
+  "effectiveScore": 100,
+  "effectiveScoreWithoutRules": 100,
+  "rulesChangeTheScore": false,
+  "suggestedRulesChangeTheScore": false,
+  "suggestedRulesPoints": 0,
+  "actionableRules": [],
+  "effectiveBreakdown": [{"id": "noise", "label": "context noise", "hint": "likely-unneeded text in the repository: generated output, lockfiles, logs, generated source", "weight": 60, "lost": 0, "points": 0, "share": 0, "bytes": 0, "detail": []}, {"id": "binary", "label": "binary payloads", "hint": "bytes an LLM cannot read as text", "weight": 20, "lost": 0.4, "points": 2.2, "share": 1.2, "bytes": 2048, "detail": null}, {"id": "actionable", "label": "actionable rules", "hint": "noise a suggested rule would remove and the default strength does not already block", "weight": 15, "lost": 0, "points": 0, "share": 0, "bytes": 0, "detail": []}],
+  "effectiveLost": 0.4,
+  "blockedBytes": 4888,
+  "blockedFiles": 2,
+  "allowedBytes": 170550,
+  "allowedFiles": 10,
+  "largestBytes": 29700,
+  "binaryBytes": 2048,
+  "size": {"files": 12, "bytes": 175438, "largestBytes": 29700, "largestPercent": 16.9},
+  "largeFiles": {"files": 0, "bytes": 0},
+  "unknownOutput": {"files": 1, "bytes": 1024},
+  "gitMetadata": false,
+  "blocked": [{"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "rule": null, "rules": [], "category": "lockfile", "categories": ["lockfile"], "level": 3, "levelLabel": "Balanced", "blockedBy": "level", "source": "level", "files": [{"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}]}, {"path": "dist/", "bytes": 2048, "reason": "generated build output", "rule": null, "rules": [], "category": "build", "categories": ["build"], "level": 3, "levelLabel": "Balanced", "blockedBy": "level", "source": "level", "files": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}]}],
+  "blockedDetails": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}, {"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}],
+  "blockedReasons": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}, {"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}],
+  "review": [{"path": "deploy.sh", "reason": "deployment script"}],
+  "suggestedAiignore": ["package-lock.json", "dist/app.min.js"],
+  "tokenEstimate": {"noise": {"min": 1131, "max": 1587}, "useful": {"min": 39479, "max": 55373}},
+  "strength": 3,
+  "strengthLabel": "Balanced"
+}
+```
+
+`healthScore` 是 100 减去 `scoreBreakdown` 里的各项；`effectiveScore` 是套用力度和 `.aiignore` 之后的同一套算式。`dist/app.js` 就是 `unknownOutput` 里那一个文件：它在构建目录里，但没有任何证据说明它是不是产物，所以只列出来、不计分。
 
 如果传入的路径不是可读目录，`--json` 只会输出一个 JSON 对象（不会先打印横幅），并以退出码 1 结束，CI 可以直接解析失败原因：
 
 ```json
 {
+  "schemaVersion": 2,
   "error": "not-a-readable-directory",
   "message": "/path/you/passed is not a readable directory.",
   "target": "/path/you/passed"

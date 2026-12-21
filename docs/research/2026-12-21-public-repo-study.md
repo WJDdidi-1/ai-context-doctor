@@ -194,14 +194,14 @@ Spearman rank correlation of the 0.8.0 and 0.9.0 `healthScore` over the 40 repos
 | Repository | Rules written | Default: before → after | `Off`: before → after | KB at `Off`: before → after |
 | --- | --- | --- | --- | --- |
 | `facebook/react` | 4 | 94 → 94 | 54 → 83 | 40,172 → 33,606 |
-| `vercel/next.js` | 25 | 80 → 80 | 78 → 80 | 162,083 → 156,267 |
+| `vercel/next.js` | 25 | 80 → 80 | 78 → 80 | 162,083 → 156,393 |
 | `spring-projects/spring-boot` | 58 | 99 → 99 | 99 → 99 | 35,142 → 34,836 |
 | `golang/go` | 34 | 95 → 95 | 96 → 96 | 137,894 → 137,857 |
 | `psf/requests` | 5 | 80 → 80 | 80 → 80 | 4,347 → 4,333 |
 
 What changed from 0.8.0 to 0.9.0 on these repositories, per defect of section 7:
 
-1. The status line names the largest non-zero term. Over the 40 repositories: 8 × `Fixable noise found`, 22 × `Binary files dominate what reaches the model`, 10 × `Looks clean for an AI coding agent`; no status says "noise" where the noise term is 0.
+1. The status line names the largest non-zero term. Over the 40 repositories: 2 × `Fixable noise found`, 6 × `A little fixable noise found`, 16 × `Binary files dominate what reaches the model`, 6 × `A few binary files reach the model`, 10 × `Looks clean for an AI coding agent`; no status says "noise" where the noise term is 0. (Re-measured on the release candidate, data set `2026-12-21-acd-noise-score-r2`: same scores, the wording of 12 repositories is now plain because their largest term lost less than half its ceiling.)
 2. No git-tracked, hand-written source file is held back as generated output in any of the 40 repositories (golang/go 0, spring-boot 0, microsoft/vscode 0). Tracked generated output is still held back when it has evidence: kubernetes 84, microsoft/vscode 31, next.js 20. Files in such a directory with no evidence either way are listed as unsure and not scored: 434 files, 7.7 MB over 12 repositories.
 3. `--write` only writes rules that cover files the scan itself holds back (golang/go `/dist/`, spring-boot none for `build/`).
 4. No source or documentation file is under "Review before sharing" in any of the 40 repositories.

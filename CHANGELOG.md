@@ -15,8 +15,14 @@ Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.
   36 / 58.5 / 88 (min / median / max) to 50 / 90.5 / 100; 10 of 40 now score 100.
   A static-scan estimate, not what an agent actually reads.
 - **The status line names the largest non-zero term** and never says "noise"
-  when the noise term is 0. Under 64 KB or 5 files it says `Too little to
-  judge`. An empty directory says `Nothing to scan` and has no score.
+  when the noise term is 0. The wording is strong only when that term has lost
+  at least half of its ceiling (noise 30 of 60, binary 10 of 20, actionable
+  7.5 of 15); below it the same term is named plainly — `A little fixable
+  noise found`, `A few binary files reach the model`, `A suggested rule would
+  remove a few avoidable files` — so a repository that lost 0.7 of 20 points
+  no longer reads `Binary files dominate what reaches the model`. Under 64 KB
+  or 5 files it says `Too little to judge`. An empty directory says `Nothing
+  to scan` and has no score.
 - **A `build/`, `dist/` or `coverage/` directory is no longer generated output
   by its name.** A file there is output only with evidence: an emitted file
   name, or git reporting it as ignored. Hand-written source there is never

@@ -31,7 +31,7 @@ Size: 1.50 MB in 8 files · not scored: an agent reads a subset.
 
 AI Context Health: 78/100
   Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
-Status: Fixable noise found
+Status: A little fixable noise found
 Where the points go:
   context noise          --21.7 / 60
   binary payloads        -    0 / 20
@@ -42,26 +42,7 @@ What reaches the model: 100/100
 
 Blocked from the model:
 - coverage/lcov.info           16.7 KB   build · category rule at strength 3 (Balanced)
-- data/export.json             1.00 MB   large · file > 1.00 MB at strength 3 (Balanced)
-- dist/app.bundle.js          106.9 KB   build · category rule at strength 3 (Balanced)
-- logs/dev.log                 18.4 KB   log · category rule at strength 3 (Balanced)
-- package-lock.json            35.2 KB   lockfile · category rule at strength 3 (Balanced)
-
-Large files over 1 MB: 1 (1.00 MB) · not noise, not scored
-
-Context noise estimate:
-12% likely noise
-88% likely useful source context
-
-Top context waste:
-1. dist/                      106.9 KB   generated build output
-2. package-lock.json           35.2 KB   lockfile
-3. logs/dev.log                18.4 KB   local log file
-4. coverage/                   16.7 KB   test coverage output
-
-Review before sharing:
-- .env.example             environment template (usually safe to share)
-
+…
 Suggested .aiignore:
 *.log
 package-lock.json
@@ -124,7 +105,7 @@ The health score is driven by noise and actionable problems, not by size. In 0.8
 | Repository | Default strength: before → after | Strength `Off` (rules only): before → after | KB let through at `Off`: before → after |
 | --- | --- | --- | --- |
 | `facebook/react` | 94 → 94 | 54 → 83 | 40,172 → 33,606 |
-| `vercel/next.js` | 80 → 80 | 78 → 80 | 162,083 → 156,267 |
+| `vercel/next.js` | 80 → 80 | 78 → 80 | 162,083 → 156,393 |
 | `spring-projects/spring-boot` | 99 → 99 | 99 → 99 | 35,142 → 34,836 |
 | `golang/go` | 95 → 95 | 96 → 96 | 137,894 → 137,857 |
 | `psf/requests` | 80 → 80 | 80 → 80 | 4,347 → 4,333 |
@@ -143,7 +124,7 @@ Method, all 40 rows, the friction points and the mis-categorisations found on th
 | `What reaches the model` | The same arithmetic after `.aiignore` rules and the chosen strength are applied, plus how many bytes they let through. |
 | `Blocked from the model` | Up to five blocked files, each with its category and the rule or strength cutoff that decided it. |
 | `Where the points go` | The terms behind the health score, so a low number is explainable instead of mysterious. |
-| `Status:` | The largest non-zero term in words: noise found, binaries dominate, or clean. It never says noise when the noise term is 0, and under 64 KB or 5 files it says `Too little to judge`. |
+| `Status:` | The largest non-zero term in words. `Fixable noise found` and `Binary files dominate what reaches the model` only once that term has lost at least half its ceiling; below it, `A little fixable noise found` or `A few binary files reach the model`. It never says noise when the noise term is 0, and under 64 KB or 5 files it says `Too little to judge`. |
 | `Top context waste` | The five biggest offenders with the reason each was flagged. |
 | `Review before sharing` | Files that look like credentials or deploy scripts. **The tool does not claim they are secret** — it says look before you paste the repo into a chat. |
 | `Suggested .aiignore` | Lines you can paste into an ignore file. Nothing is written for you. |
@@ -316,9 +297,55 @@ if (report.schemaVersion !== 2) {
 
 `npm test` verifies the contract from the published artifact, not just this checkout: it runs `npm pack`, installs the tarball into an empty directory, and asserts both the report and its error payload start with `schemaVersion: 2`. Another test reads this section, so the documented number cannot drift from the number the CLI emits.
 
-Returns `repo`, `healthScore`, `effectiveScore`, `status`, `noisePercent`, `usefulPercent`, `scannedBytes`, `scannedFiles`, `allowedBytes`, `allowedFiles`, `topNoise`, `review`, `suggestedAiignore`, `scoreBreakdown` (the five-dimension arithmetic behind each score) and `scoreLost`, `blockedFiles` / `blockedBytes` (what the rules held back), `blockedDetails` (alias `blockedReasons`: one entry per blocked path with its `rule`, `category`, `level`, `levelLabel`, `blockedBy`, and `levelReason` / `limitBytes` when a size limit did it), and `strength` / `strengthLabel` — the strength the score was computed at, so two runs stay comparable. The text output lists up to five blocked files and points at `--json` for the rest. `suggestedRulesChangeTheScore` answers the question the suggestion list raises: would writing these rules move the number at this strength? At the default strength 3 they usually do not — the strength already blocks those categories — and the text output says so instead of implying the file will help. `truncated: true` appears when a scan cap was hit.
+Returns `schemaVersion`, `repo`, `scannedFiles`, `scannedBytes`, `healthScore`, `status`, `noisePercent`, `usefulPercent`, `topNoise`, `scoreBreakdown` (the terms behind the health score: `noise`, `binary`, `actionable`), `scoreLost`, `effectiveScore`, `effectiveScoreWithoutRules`, `rulesChangeTheScore`, `suggestedRulesChangeTheScore`, `suggestedRulesPoints`, `actionableRules`, `effectiveBreakdown`, `effectiveLost`, `blockedBytes`, `blockedFiles`, `allowedBytes`, `allowedFiles`, `largestBytes`, `binaryBytes`, `size`, `largeFiles`, `unknownOutput`, `gitMetadata`, `blocked`, `blockedDetails` (alias `blockedReasons`: one entry per blocked path with its `rule`, `matchedRule`, `category`, `level`, `levelLabel`, `blockedBy`, `source`, and `levelReason` / `limitBytes` when the strength did it), `review`, `suggestedAiignore`, `tokenEstimate`, and `strength` / `strengthLabel` — the strength the scores were computed at, so two runs stay comparable. `size`, `largeFiles` and `unknownOutput` are reported, never scored: `unknownOutput` counts the files under a build directory that have no evidence either way. The text output lists up to five blocked files and points at `--json` for the rest. `suggestedRulesChangeTheScore` answers the question the suggestion list raises: would writing these rules move the number at this strength? At the default strength 3 they usually do not — the strength already blocks those categories — and the text output says so instead of implying the file will help. `truncated: true` appears when a scan cap was hit.
 
 With `--write` it also carries a `write` object: `path`, `created`, `added`, `written`, `dryRun`.
+
+On a small repository with no git metadata — six source files, a `package-lock.json`, a `dist/` holding an emitted `app.min.js` next to a plain `app.js`, a `deploy.sh` and a 2 KB logo — `npx ai-context-doctor ./some-repo --json` prints:
+
+```json
+{
+  "schemaVersion": 2,
+  "repo": "some-repo",
+  "scannedFiles": 12,
+  "scannedBytes": 175438,
+  "healthScore": 96,
+  "status": "A little fixable noise found",
+  "noisePercent": 3,
+  "usefulPercent": 97,
+  "topNoise": [{"path": "package-lock.json", "bytes": 2840, "reason": "lockfile"}, {"path": "dist/", "bytes": 2048, "reason": "generated build output"}],
+  "scoreBreakdown": [{"id": "noise", "label": "context noise", "hint": "likely-unneeded text in the repository: generated output, lockfiles, logs, generated source", "weight": 60, "lost": 3.7, "points": 6.2, "share": 2.8, "bytes": 4888, "detail": [{"id": "large", "label": "large", "bytes": 2048, "share": 1.2}, {"id": "lockfile", "label": "lockfile", "bytes": 2840, "share": 1.6}]}, {"id": "binary", "label": "binary payloads", "hint": "bytes an LLM cannot read as text", "weight": 20, "lost": 0.4, "points": 1.9, "share": 1.2, "bytes": 2048, "detail": null}, {"id": "actionable", "label": "actionable rules", "hint": "noise a suggested rule would remove and the default strength does not already block", "weight": 15, "lost": 0, "points": 0, "share": 0, "bytes": 0, "detail": []}],
+  "scoreLost": 4.1,
+  "effectiveScore": 100,
+  "effectiveScoreWithoutRules": 100,
+  "rulesChangeTheScore": false,
+  "suggestedRulesChangeTheScore": false,
+  "suggestedRulesPoints": 0,
+  "actionableRules": [],
+  "effectiveBreakdown": [{"id": "noise", "label": "context noise", "hint": "likely-unneeded text in the repository: generated output, lockfiles, logs, generated source", "weight": 60, "lost": 0, "points": 0, "share": 0, "bytes": 0, "detail": []}, {"id": "binary", "label": "binary payloads", "hint": "bytes an LLM cannot read as text", "weight": 20, "lost": 0.4, "points": 2.2, "share": 1.2, "bytes": 2048, "detail": null}, {"id": "actionable", "label": "actionable rules", "hint": "noise a suggested rule would remove and the default strength does not already block", "weight": 15, "lost": 0, "points": 0, "share": 0, "bytes": 0, "detail": []}],
+  "effectiveLost": 0.4,
+  "blockedBytes": 4888,
+  "blockedFiles": 2,
+  "allowedBytes": 170550,
+  "allowedFiles": 10,
+  "largestBytes": 29700,
+  "binaryBytes": 2048,
+  "size": {"files": 12, "bytes": 175438, "largestBytes": 29700, "largestPercent": 16.9},
+  "largeFiles": {"files": 0, "bytes": 0},
+  "unknownOutput": {"files": 1, "bytes": 1024},
+  "gitMetadata": false,
+  "blocked": [{"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "rule": null, "rules": [], "category": "lockfile", "categories": ["lockfile"], "level": 3, "levelLabel": "Balanced", "blockedBy": "level", "source": "level", "files": [{"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}]}, {"path": "dist/", "bytes": 2048, "reason": "generated build output", "rule": null, "rules": [], "category": "build", "categories": ["build"], "level": 3, "levelLabel": "Balanced", "blockedBy": "level", "source": "level", "files": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}]}],
+  "blockedDetails": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}, {"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}],
+  "blockedReasons": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}, {"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}],
+  "review": [{"path": "deploy.sh", "reason": "deployment script"}],
+  "suggestedAiignore": ["package-lock.json", "dist/app.min.js"],
+  "tokenEstimate": {"noise": {"min": 1131, "max": 1587}, "useful": {"min": 39479, "max": 55373}},
+  "strength": 3,
+  "strengthLabel": "Balanced"
+}
+```
+
+`healthScore` is 100 minus the terms in `scoreBreakdown`; `effectiveScore` is the same arithmetic after the strength and `.aiignore` were applied. `dist/app.js` is the one file under `unknownOutput`: it sits in a build directory and nothing says whether it is output, so it is listed and not scored.
 
 If the path is not a readable directory, `--json` still prints a single JSON object — never a banner — and exits with code 1, so a CI step can parse the failure:
 
@@ -456,7 +483,7 @@ npx ai-context-doctor --json > context-report.json
 Then check `schemaVersion`, `healthScore`, `status`, or `blockedBytes` in your own CI step.
 
 **I wrote the suggested rules and the score did not move. Is that a bug?**
-No. `healthScore` is a size heuristic over file names and sizes, so writing `.aiignore` rules does not change it. At the default strength 3 the strength already blocks most of those categories, so `suggestedRulesChangeTheScore` is often `false`. `--json` answers whether writing the suggestions would move the effective score at the current strength:
+No. `healthScore` describes the repository's own content — a heuristic over file names, sizes and git metadata — so writing `.aiignore` rules does not change it. They change what reaches the model (`effectiveScore`). At the default strength 3 the strength already blocks most of those categories, so `suggestedRulesChangeTheScore` is often `false`. `--json` answers whether writing the suggestions would move the effective score at the current strength:
 
 ```bash
 npx ai-context-doctor --json
