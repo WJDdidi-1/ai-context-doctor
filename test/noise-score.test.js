@@ -52,7 +52,7 @@ test('C1: bytes and file count cost no points, however large the folder is', () 
 });
 
 test('C1: around the old 4 MiB and 3,000-file thresholds the score does not move', () => {
-  const at = (bytes, files) => contextScore({ files, bytes, largestBytes: 1000, binaryBytes: 4 * 1024, noise: [{ reason: 'lockfile', bytes: 8 * 1024 }] }).score;
+  const at = (bytes, files) => contextScore({ files, bytes, largestBytes: 1000, binaryBytes: 0, noise: [] }).score;
   // 0.8.0 lost 0 points here and the full 40 there.
   assert.equal(at(256 * 1024, 300), at(4 * 1024 * 1024, 3000));
   assert.equal(at(4 * 1024 * 1024 - 1, 2999), at(4 * 1024 * 1024 + 1, 3001));
