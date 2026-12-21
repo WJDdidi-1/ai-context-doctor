@@ -1,5 +1,7 @@
 # Public repository study: ai-context-doctor 0.8.0
 
+> Sections 1–9 describe 0.8.0. The eight defects of section 7 were fixed in 0.9.0 and the same 40 repositories were re-run; see section 10.
+
 Date: 2026-12-21. Package: `ai-context-doctor@0.8.0` from the npm registry (the published package, not a checkout). Machine: macOS (darwin 27.2.0, arm64), Node v24.15.0, npm 11.12.1, local disk.
 
 Every score and every byte or noise percentage below is a **static-scan estimate** produced by the tool from file names and sizes; run times, scan counts and clone sizes are observed values. Nothing here measures what an agent actually reads, and nothing here is a token saving. The repositories are named only so the rows can be reproduced; a low score means "large, with some big files", not "bad repository".
@@ -147,7 +149,7 @@ Friction points, in the order I hit them:
 
 Behaviours that worked as documented: `--dry-run` on its own exits 1 with `--dry-run only applies to --write. Pass both, or drop --dry-run.`; `--explain nope.js` exits 2 with a message naming the scanned directory; a file passed as the target exits 1 with `is not a readable directory`.
 
-## 7. Defects and misleading output (not fixed here)
+## 7. Defects and misleading output (fixed in 0.9.0, see section 10)
 
 No crash in 80 scans. These are wrong or misleading outputs on real repositories:
 
@@ -173,3 +175,39 @@ No crash in 80 scans. These are wrong or misleading outputs on real repositories
 ## 9. Data
 
 Per-repository `--json` output, `aggregate.csv`, `repos.txt` (owner/name, tip SHA, size, language), `times.tsv` and `summary.json` are kept with the study record outside this repository. The table in section 3 of this document carries the numbers that matter.
+
+## 10. Rerun with 0.9.0 (2026-12-21)
+
+The same 40 repositories at the same commits (39 tips unchanged; `postgres/postgres` had moved on its branch and was scanned at the recorded `c5ea793`), with the 0.9.0 build run by `node` from a neutral directory. 80 scans, 0 non-zero exits.
+
+| Over 40 public repositories | 0.8.0 | 0.9.0 |
+| --- | --- | --- |
+| `AI Context Health` (min / median / max) | 36 / 58.5 / 88 | 50 / 90.5 / 100 |
+| `What reaches the model` (min / median / max) | 50 / 60 / 88 | 80 / 94.0 / 100 |
+| Repositories at exactly 100 (`healthScore`) | 0 | 10 |
+| Lost points, volume + file count + one file dominating | 1,368.3 | 0 |
+| Lost points, noise / binaries / actionable rules | 125.7 / 97.8 / — | 155.8 / 368.4 / 0 |
+| Repositories where `--write` changes `What reaches the model` at the default strength | 0 of 40 | 0 of 40 |
+
+Spearman rank correlation of the 0.8.0 and 0.9.0 `healthScore` over the 40 repositories: 0.39 (average ranks for ties). 14 repositories score exactly 100 for `What reaches the model`.
+
+| Repository | Rules written | Default: before → after | `Off`: before → after | KB at `Off`: before → after |
+| --- | --- | --- | --- | --- |
+| `facebook/react` | 4 | 94 → 94 | 54 → 83 | 40,172 → 33,606 |
+| `vercel/next.js` | 25 | 80 → 80 | 78 → 80 | 162,083 → 156,267 |
+| `spring-projects/spring-boot` | 58 | 99 → 99 | 99 → 99 | 35,142 → 34,836 |
+| `golang/go` | 34 | 95 → 95 | 96 → 96 | 137,894 → 137,857 |
+| `psf/requests` | 5 | 80 → 80 | 80 → 80 | 4,347 → 4,333 |
+
+What changed from 0.8.0 to 0.9.0 on these repositories, per defect of section 7:
+
+1. The status line names the largest non-zero term. Over the 40 repositories: 8 × `Fixable noise found`, 22 × `Binary files dominate what reaches the model`, 10 × `Looks clean for an AI coding agent`; no status says "noise" where the noise term is 0.
+2. No git-tracked, hand-written source file is held back as generated output in any of the 40 repositories (golang/go 0, spring-boot 0, microsoft/vscode 0). Tracked generated output is still held back when it has evidence: kubernetes 84, microsoft/vscode 31, next.js 20. Files in such a directory with no evidence either way are listed as unsure and not scored: 434 files, 7.7 MB over 12 repositories.
+3. `--write` only writes rules that cover files the scan itself holds back (golang/go `/dist/`, spring-boot none for `build/`).
+4. No source or documentation file is under "Review before sharing" in any of the 40 repositories.
+5. `Cargo.lock` (ripgrep, clap) and `go.sum` (gin, terraform) are lockfiles.
+6. Nothing under a `docs/` path is a deployment script; `src/Make.dist` is not reviewed.
+7. See 6.
+8. A file over 1 MB is listed as held back by the size limit and is not noise (153 such files over the 40 repositories); generated source is reported as generated (129 files, all under `generated/` directories — no file contents are read).
+
+These are static-scan estimates, not what an agent actually reads.

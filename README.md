@@ -15,7 +15,7 @@ npx ai-context-doctor
 
 No install, no login, no API key, nothing uploaded. It only reads file names, sizes, and your ignore/policy files.
 
-**What this is not.** It does not measure what an agent actually reads, and it does not claim a token saving: every score it prints is an estimate from a static scan of file names and sizes, and what an agent really pulls in depends on the agent. It is not a secret scanner, and the CLI blocks nothing by itself — it reports and suggests, and only `--write` changes a file.
+**What this is not.** It does not measure what an agent actually reads, and it does not claim a token saving: every score it prints is an estimate from a static scan of file names, sizes and git metadata, and what an agent really pulls in depends on the agent. Since 0.9.0 size is not scored: on real repositories most lost points used to go to volume and file count, which no rule can change and no agent reads in full. It is not a secret scanner, and the CLI blocks nothing by itself — it reports and suggests, and only `--write` changes a file.
 
 ## What it looks like
 
@@ -27,11 +27,18 @@ AI Context Doctor
 Repo: demo-ai-context-noise-repo
 Scanned: 8 files, 1.50 MB
 
-AI Context Health: 43/100
-Status: Too much noise for an AI coding agent
+Size: 1.50 MB in 8 files · not scored: an agent reads a subset.
 
-What reaches the model: 78/100
-  strength 3 (Balanced) · 335.0 KB of 1.50 MB let through
+AI Context Health: 78/100
+  Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
+Status: Fixable noise found
+Where the points go:
+  context noise          --21.7 / 60
+  binary payloads        -    0 / 20
+  actionable rules       -    0 / 15
+
+What reaches the model: 100/100
+  the current strength plus .aiignore rules · strength 3 (Balanced) · 335.0 KB of 1.50 MB let through
 
 Blocked from the model:
 - coverage/lcov.info           16.7 KB   build · category rule at strength 3 (Balanced)
@@ -40,35 +47,28 @@ Blocked from the model:
 - logs/dev.log                 18.4 KB   log · category rule at strength 3 (Balanced)
 - package-lock.json            35.2 KB   lockfile · category rule at strength 3 (Balanced)
 
-Where the points go:
-  context noise          - 21.3 / 30
-  context volume         - 16.2 / 25
-  one file dominating    -   20 / 20
-  file sprawl            -    0 / 15
-  binary payloads        -    0 / 10
+Large files over 1 MB: 1 (1.00 MB) · not noise, not scored
 
 Context noise estimate:
-78% likely noise
-22% likely useful source context
+12% likely noise
+88% likely useful source context
 
 Top context waste:
-1. data/export.json            1.00 MB   large file
-2. dist/                      106.9 KB   generated build output
-3. package-lock.json           35.2 KB   lockfile
-4. logs/dev.log                18.4 KB   local log file
-5. coverage/                   16.7 KB   test coverage output
+1. dist/                      106.9 KB   generated build output
+2. package-lock.json           35.2 KB   lockfile
+3. logs/dev.log                18.4 KB   local log file
+4. coverage/                   16.7 KB   test coverage output
 
 Review before sharing:
 - .env.example             environment template (usually safe to share)
-- scripts/deploy.sh        deployment script
 
 Suggested .aiignore:
-coverage/
-dist/
 *.log
 package-lock.json
+coverage/
+dist/
 
-At strength 3 the strength already blocks these, so they change nothing that reaches the model. They bite at a lower strength.
+At strength 3 the strength already blocks these files: writing them changes nothing that reaches the model.
 
 Next step:
 Run this before asking your coding agent to inspect a larger repo.
@@ -76,7 +76,7 @@ Run this before asking your coding agent to inspect a larger repo.
 
 ## On real repositories
 
-Real output of `npx ai-context-doctor@0.8.0 ./vuejs-core` on a shallow clone of [`vuejs/core`](https://github.com/vuejs/core) at `f6d7e14` (2026-12-21), with the sections in between cut:
+Real output of this version on a shallow clone of [`vuejs/core`](https://github.com/vuejs/core) at `f6d7e14` (2026-12-21), with the sections in between cut:
 
 ```text
 AI Context Doctor
@@ -84,11 +84,18 @@ AI Context Doctor
 Repo: vuejs-core
 Scanned: 705 files, 6.58 MB
 
-AI Context Health: 71/100
-Status: Some context noise found
+Size: 6.58 MB in 705 files · not scored: an agent reads a subset.
 
-What reaches the model: 71/100
-  strength 3 (Balanced) · 6.39 MB of 6.58 MB let through
+AI Context Health: 83/100
+  Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
+Status: Binary files dominate what reaches the model
+Where the points go:
+  context noise          - -3.9 / 60
+  binary payloads        -  -13 / 20
+  actionable rules       -    0 / 15
+
+What reaches the model: 87/100
+  the current strength plus .aiignore rules · strength 3 (Balanced) · 6.39 MB of 6.58 MB let through
 
 Blocked from the model:
 - pnpm-lock.yaml              192.8 KB   lockfile · category rule at strength 3 (Balanced)
@@ -96,30 +103,33 @@ Blocked from the model:
 Suggested .aiignore:
 pnpm-lock.yaml
 
-At strength 3 the strength already blocks these, so they change nothing that reaches the model. They bite at a lower strength.
+At strength 3 the strength already blocks these files: writing them changes nothing that reaches the model.
+
+Next step:
+Run this before asking your coding agent to inspect a larger repo.
 ```
 
-The same command ran on 40 well-known public repositories (TypeScript/JavaScript, Python, Go, Rust, Java, C). None of the 80 scans failed, and a run took 0.78 s to 4.25 s, median 0.95 s, `npx` start-up included.
+The same build ran on 40 well-known public repositories (TypeScript/JavaScript, Python, Go, Rust, Java, C), the same commits as the 0.8.0 study. None of the 80 scans failed. A run took 0.05 s to 3.77 s, median 0.14 s, started with `node` directly (the 0.8.0 timings went through `npx`, so they are not comparable).
 
 | Over 40 public repositories | Min | Median | Max |
 | --- | --- | --- | --- |
-| `AI Context Health` | 36 | 58.5 | 88 |
-| `What reaches the model` (default strength, no `.aiignore`) | 50 | 60 | 88 |
-| `Context noise estimate` (share of scanned bytes) | 0 % | 5.5 % | 49 % |
+| `AI Context Health` | 50 | 90.5 | 100 |
+| `What reaches the model` (default strength, no `.aiignore`) | 80 | 94.0 | 100 |
+| `Context noise estimate` (share of scanned bytes) | 0 % | 0.0 % | 16 % |
 
-Read the health score as a size estimate, not as a verdict on the code: across the 40 repositories, 58.0 % of the lost points came from sheer volume and 24.3 % from file count, and 7.9 % from noise.
+The health score is driven by noise and actionable problems, not by size. In 0.8.0, 58.0 % of all lost points on these repositories came from sheer volume and 24.3 % from file count; size now costs nothing and is printed as an unscored `Size` line, because an agent reads a subset of a repository and a big repository is not a bad one. Over the 40 repositories the lost points are now 155.8 for noise and 368.4 for binaries, 0 for actionable rules; 10 repositories score exactly 100.
 
 `--write` adds the suggested rules to `.aiignore`. On five of the repositories, before and after the tool wrote that file (`What reaches the model`; a static-scan estimate, not what an agent actually reads):
 
 | Repository | Default strength: before → after | Strength `Off` (rules only): before → after | KB let through at `Off`: before → after |
 | --- | --- | --- | --- |
-| `facebook/react` | 59 → 59 | 53 → 57 | 40,172 → 33,619 |
-| `vercel/next.js` | 57 → 57 | 50 → 51 | 162,082 → 152,526 |
-| `spring-projects/spring-boot` | 60 → 60 | 58 → 60 | 35,142 → 33,444 |
-| `golang/go` | 59 → 59 | 54 → 54 | 137,894 → 137,210 |
-| `psf/requests` | 63 → 63 | 36 → 36 | 4,347 → 4,332 |
+| `facebook/react` | 94 → 94 | 54 → 83 | 40,172 → 33,606 |
+| `vercel/next.js` | 80 → 80 | 78 → 80 | 162,083 → 156,267 |
+| `spring-projects/spring-boot` | 99 → 99 | 99 → 99 | 35,142 → 34,836 |
+| `golang/go` | 95 → 95 | 96 → 96 | 137,894 → 137,857 |
+| `psf/requests` | 80 → 80 | 80 → 80 | 4,347 → 4,333 |
 
-At the default strength the rules change nothing, as the last line of the output above says: the strength already holds those files back. They do their work at strength `Off`, where `.aiignore` is the only filter, and even there they moved the score by at most 4 points. One thing to check before committing the file: a directory called `build/`, `dist/` or `coverage/` is treated as generated output even when it holds hand-written source.
+At the default strength the rules change nothing, as the last line of the output above says: the strength already holds those files back. They do their work at strength `Off`, where `.aiignore` is the only filter, and there they moved the score by up to 29 points. A directory called `build/`, `dist/` or `coverage/` is no longer treated as generated output by its name alone: since 0.9.0 a file there needs evidence, and hand-written source is never held back.
 
 Method, all 40 rows, the friction points and the mis-categorisations found on the way are in [the public repository study](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-21-public-repo-study.md).
 
@@ -128,11 +138,12 @@ Method, all 40 rows, the friction points and the mis-categorisations found on th
 | Line | What it means |
 | --- | --- |
 | `Scanned: 8 files, 1.50 MB` | What was actually walked. `.git/` and `node_modules/` are skipped. |
-| `AI Context Health: 43/100` | Five separate losses, subtracted from 100: noise (30), sheer size (25), one file dominating (20), file count (15), binaries (10). The first is what rules can move; the other four describe the folder itself, so a clean but enormous repository no longer scores 100. |
-| `What reaches the model` | The same score after `.aiignore` rules and the chosen strength are applied, plus how many bytes they let through. |
+| `AI Context Health: 78/100` | The repository's own content, whatever the strength: 100 minus a noise term (up to 60), a binary term (up to 20) and an actionable term (up to 15). Size is not part of it. Removing noise files from the repository is what raises it. |
+| `Size: … not scored` | Bytes and file counts, for information only. |
+| `What reaches the model` | The same arithmetic after `.aiignore` rules and the chosen strength are applied, plus how many bytes they let through. |
 | `Blocked from the model` | Up to five blocked files, each with its category and the rule or strength cutoff that decided it. |
-| `Where the points go` | The five losses behind the health score, so a low number is explainable instead of mysterious. |
-| `Status:` | Just the score in words: 85+ clean, 60–84 some noise, below 60 too much. |
+| `Where the points go` | The terms behind the health score, so a low number is explainable instead of mysterious. |
+| `Status:` | The largest non-zero term in words: noise found, binaries dominate, or clean. It never says noise when the noise term is 0, and under 64 KB or 5 files it says `Too little to judge`. |
 | `Top context waste` | The five biggest offenders with the reason each was flagged. |
 | `Review before sharing` | Files that look like credentials or deploy scripts. **The tool does not claim they are secret** — it says look before you paste the repo into a chat. |
 | `Suggested .aiignore` | Lines you can paste into an ignore file. Nothing is written for you. |
@@ -387,11 +398,12 @@ repository's own plugin is released with.
 
 ## What counts as noise
 
-- **Directories:** `dist/`, `build/`, `coverage/`, `.next/`, `.turbo/`
-- **Lockfiles:** `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`
+- **Generated output:** files in a directory called `dist/`, `build/`, `coverage/`, `.next/`, `.turbo/` — but only with evidence. An emitted file name (`.min.js`, `.d.ts`, `.map`, `.class`, `.pyc`, `lcov.info`, …) or git reporting the file as ignored makes it output. Hand-written source there is never noise; anything else there is listed as unsure and not scored.
+- **Generated source:** anything under a directory called `generated/` or `__generated__/`. No file contents are read to decide this.
+- **Lockfiles:** 23 names in one list, among them `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `Cargo.lock`, `go.sum`, `Gemfile.lock`, `poetry.lock`, `uv.lock`, `composer.lock`, `Package.resolved`, `pubspec.lock` and `flake.lock`.
 - **Logs:** `*.log`
-- **Large files:** any single file over 1 MB that no more specific rule already matched
-- **Review hints:** credential-shaped names (`.env*`, `secrets.env`, `credentials.json`, `*.pem`, `*.key`) and paths containing `deploy`. `.env.example` is recognised as a template and marked usually safe.
+- **Not noise:** a single file over 1 MB. It is listed as held back by the strength's size limit and costs no points.
+- **Review hints:** credential-shaped names that are not source or documentation (`.env*`, `secrets.env`, `credentials.json`, `*.pem`, `*.key`) and `deploy*` names with a configuration extension. `.env.example` is recognised as a template and marked usually safe.
 - **Never walked:** `.git/`, `node_modules/`, `.venv/`, `venv/`, `__pycache__/`, `vendor/`
 
 Found a repo noise pattern AI Context Doctor should understand? Open a [context noise example issue](https://github.com/WJDdidi-1/ai-context-doctor/issues/new?template=context-noise-example.md).
@@ -400,9 +412,9 @@ Found a repo noise pattern AI Context Doctor should understand? Open a [context 
 
 - It does not call an AI service, need an API key, or upload anything.
 - It changes your repository only when you run `--write`, which appends the suggested rules to `.aiignore`; a plain scan writes nothing.
-- It is not a `gitignore` linter: it looks at what an agent *would read*, not what git tracks, so ignored files still show up.
+- It is not a `gitignore` linter: it looks at what an agent *would read*, not what git tracks, so ignored files still show up. Since 0.9.0 git's answer is one piece of evidence for `build/`, `dist/` and `coverage/` members.
 - It is not a secret scanner. The review list is a name heuristic; an `id_rsa` without an extension and a key pasted into `config.js` both slip through.
-- It does not count tokens or parse code. The score is a size heuristic — useful as a signal, not as a measurement.
+- It does not count tokens or parse code. The score is a heuristic over names, sizes and git metadata — useful as a signal, not as a measurement.
 - It does not have a general config file. The chosen strength lives in `.aiignore.policy.json` in the scanned directory; scan caps are available through the API and the Harness plugin only.
 
 ## FAQ
@@ -457,7 +469,7 @@ Because the two questions are different. `dist/` is gitignored in most projects 
 
 ## Privacy
 
-Everything runs locally. The tool reads directory entries, file sizes, and the rule/policy files (`.aiignore`, `.aiignore.policy.json`); it does not read other file contents, does not open a network connection, and stores nothing. The only thing it sends anywhere is what `npm` sends when you install it.
+Everything runs locally. The tool reads directory entries, file sizes, the rule/policy files (`.aiignore`, `.aiignore.policy.json`) and, when the folder is inside a git repository, git's own list of tracked and ignored files (`git ls-files` and `git check-ignore` read `.git/` and write nothing). It does not read any other file contents, does not open a network connection, and stores nothing. The only thing it sends anywhere is what `npm` sends when you install it.
 
 ## Development
 

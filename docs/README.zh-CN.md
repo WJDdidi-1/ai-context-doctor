@@ -13,9 +13,9 @@
 npx ai-context-doctor
 ```
 
-不用安装、不用登录、不需要 API key、不上传任何东西。它只看文件名、大小，以及你的忽略/策略文件。
+不用安装、不用登录、不需要 API key、不上传任何东西。它只看文件名、大小、git 的跟踪/忽略状态，以及你的忽略/策略文件；不读文件内容。
 
-**它不是什么。** 它不测量 agent 实际读了什么，也不声称能省多少 token：它给出的每个分数都是基于文件名和大小的静态扫描估计值，agent 实际读进什么取决于 agent 本身。它不是密钥扫描器，CLI 本身也不拦截任何读取——它只报告和建议，只有 `--write` 会改文件。
+**它不是什么。** 它不测量 agent 实际读了什么，也不声称能省多少 token：它给出的每个分数都是基于文件名、大小和 git 元数据的静态扫描估计值，agent 实际读进什么取决于 agent 本身。它不是密钥扫描器，CLI 本身也不拦截任何读取——它只报告和建议，只有 `--write` 会改文件。
 
 ## 跑起来是什么样
 
@@ -27,11 +27,18 @@ AI Context Doctor
 Repo: demo-ai-context-noise-repo
 Scanned: 8 files, 1.50 MB
 
-AI Context Health: 43/100
-Status: Too much noise for an AI coding agent
+Size: 1.50 MB in 8 files · not scored: an agent reads a subset.
 
-What reaches the model: 78/100
-  strength 3 (Balanced) · 335.0 KB of 1.50 MB let through
+AI Context Health: 78/100
+  Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
+Status: Fixable noise found
+Where the points go:
+  context noise          --21.7 / 60
+  binary payloads        -    0 / 20
+  actionable rules       -    0 / 15
+
+What reaches the model: 100/100
+  the current strength plus .aiignore rules · strength 3 (Balanced) · 335.0 KB of 1.50 MB let through
 
 Blocked from the model:
 - coverage/lcov.info           16.7 KB   build · category rule at strength 3 (Balanced)
@@ -40,35 +47,28 @@ Blocked from the model:
 - logs/dev.log                 18.4 KB   log · category rule at strength 3 (Balanced)
 - package-lock.json            35.2 KB   lockfile · category rule at strength 3 (Balanced)
 
-Where the points go:
-  context noise          - 21.3 / 30
-  context volume         - 16.2 / 25
-  one file dominating    -   20 / 20
-  file sprawl            -    0 / 15
-  binary payloads        -    0 / 10
+Large files over 1 MB: 1 (1.00 MB) · not noise, not scored
 
 Context noise estimate:
-78% likely noise
-22% likely useful source context
+12% likely noise
+88% likely useful source context
 
 Top context waste:
-1. data/export.json            1.00 MB   large file
-2. dist/                      106.9 KB   generated build output
-3. package-lock.json           35.2 KB   lockfile
-4. logs/dev.log                18.4 KB   local log file
-5. coverage/                   16.7 KB   test coverage output
+1. dist/                      106.9 KB   generated build output
+2. package-lock.json           35.2 KB   lockfile
+3. logs/dev.log                18.4 KB   local log file
+4. coverage/                   16.7 KB   test coverage output
 
 Review before sharing:
 - .env.example             environment template (usually safe to share)
-- scripts/deploy.sh        deployment script
 
 Suggested .aiignore:
-coverage/
-dist/
 *.log
 package-lock.json
+coverage/
+dist/
 
-At strength 3 the strength already blocks these, so they change nothing that reaches the model. They bite at a lower strength.
+At strength 3 the strength already blocks these files: writing them changes nothing that reaches the model.
 
 Next step:
 Run this before asking your coding agent to inspect a larger repo.
@@ -78,7 +78,7 @@ Run this before asking your coding agent to inspect a larger repo.
 
 ## 在真实仓库上
 
-2026-12-21 在 [`vuejs/core`](https://github.com/vuejs/core)（`f6d7e14`）的浅克隆上运行 `npx ai-context-doctor@0.8.0 ./vuejs-core` 的真实输出，中间几段略去：
+2026-12-21 在 [`vuejs/core`](https://github.com/vuejs/core)（`f6d7e14`）的浅克隆上运行本版本的真实输出，中间几段略去：
 
 ```text
 AI Context Doctor
@@ -86,11 +86,18 @@ AI Context Doctor
 Repo: vuejs-core
 Scanned: 705 files, 6.58 MB
 
-AI Context Health: 71/100
-Status: Some context noise found
+Size: 6.58 MB in 705 files · not scored: an agent reads a subset.
 
-What reaches the model: 71/100
-  strength 3 (Balanced) · 6.39 MB of 6.58 MB let through
+AI Context Health: 83/100
+  Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
+Status: Binary files dominate what reaches the model
+Where the points go:
+  context noise          - -3.9 / 60
+  binary payloads        -  -13 / 20
+  actionable rules       -    0 / 15
+
+What reaches the model: 87/100
+  the current strength plus .aiignore rules · strength 3 (Balanced) · 6.39 MB of 6.58 MB let through
 
 Blocked from the model:
 - pnpm-lock.yaml              192.8 KB   lockfile · category rule at strength 3 (Balanced)
@@ -98,30 +105,33 @@ Blocked from the model:
 Suggested .aiignore:
 pnpm-lock.yaml
 
-At strength 3 the strength already blocks these, so they change nothing that reaches the model. They bite at a lower strength.
+At strength 3 the strength already blocks these files: writing them changes nothing that reaches the model.
+
+Next step:
+Run this before asking your coding agent to inspect a larger repo.
 ```
 
-同一条命令还跑了 40 个知名公开仓库（TypeScript/JavaScript、Python、Go、Rust、Java、C）。80 次扫描没有一次失败，单次耗时 0.78 秒到 4.25 秒，中位数 0.95 秒（含 `npx` 启动）。
+同一个构建还跑了 40 个知名公开仓库（TypeScript/JavaScript、Python、Go、Rust、Java、C），版本与 0.8.0 研究完全相同。80 次扫描没有一次失败。单次耗时 0.05 秒到 3.77 秒，中位数 0.14 秒（直接用 `node` 启动；0.8.0 的耗时是经 `npx` 测的，两者不可比）。
 
 | 40 个公开仓库 | 最低 | 中位数 | 最高 |
 | --- | --- | --- | --- |
-| `AI Context Health` | 36 | 58.5 | 88 |
-| `What reaches the model`（默认强度，无 `.aiignore`） | 50 | 60 | 88 |
-| `Context noise estimate`（占扫描字节的比例） | 0 % | 5.5 % | 49 % |
+| `AI Context Health` | 50 | 90.5 | 100 |
+| `What reaches the model`（默认强度，无 `.aiignore`） | 80 | 94.0 | 100 |
+| `Context noise estimate`（占扫描字节的比例） | 0 % | 0.0 % | 16 % |
 
-健康分数请当作体积估计来读，不是对代码的评价：在这 40 个仓库里，扣掉的分数有 58.0 % 来自总体积、24.3 % 来自文件数，来自噪音的只有 7.9 %。
+健康分数现在由噪音和可行动的问题决定，不再由体积决定。在 0.8.0 里，这 40 个仓库扣掉的分数有 58.0 % 来自总体积、24.3 % 来自文件数；现在体积不扣分，只作为不计分的 `Size` 行打印出来，因为 agent 读的是仓库的一个子集，仓库大不等于仓库不好。40 个仓库扣掉的分数现在是噪音 155.8、二进制 368.4、可行动规则 0；正好 100 分的有 10 个。
 
 `--write` 会把建议的规则写进 `.aiignore`。在其中 5 个仓库上，对比工具写入这个文件之前和之后（`What reaches the model`；静态扫描估计值，不是 agent 实际读到的东西）：
 
 | 仓库 | 默认强度：之前 → 之后 | 强度 `Off`（只靠规则）：之前 → 之后 | `Off` 下放行的 KB：之前 → 之后 |
 | --- | --- | --- | --- |
-| `facebook/react` | 59 → 59 | 53 → 57 | 40,172 → 33,619 |
-| `vercel/next.js` | 57 → 57 | 50 → 51 | 162,082 → 152,526 |
-| `spring-projects/spring-boot` | 60 → 60 | 58 → 60 | 35,142 → 33,444 |
-| `golang/go` | 59 → 59 | 54 → 54 | 137,894 → 137,210 |
-| `psf/requests` | 63 → 63 | 36 → 36 | 4,347 → 4,332 |
+| `facebook/react` | 94 → 94 | 54 → 83 | 40,172 → 33,606 |
+| `vercel/next.js` | 80 → 80 | 78 → 80 | 162,083 → 156,267 |
+| `spring-projects/spring-boot` | 99 → 99 | 99 → 99 | 35,142 → 34,836 |
+| `golang/go` | 95 → 95 | 96 → 96 | 137,894 → 137,857 |
+| `psf/requests` | 80 → 80 | 80 → 80 | 4,347 → 4,333 |
 
-在默认强度下规则不改变任何东西，上面输出的最后一行就是这么说的：强度本身已经把那些文件挡住了。规则起作用的地方是强度 `Off`，那时 `.aiignore` 是唯一的过滤器，即便如此分数也最多只变了 4 分。提交这个文件之前有一件事要检查：名为 `build/`、`dist/` 或 `coverage/` 的目录会被当作生成产物，哪怕里面是手写源码。
+在默认强度下规则不改变任何东西，上面输出的最后一行就是这么说的：强度本身已经把那些文件挡住了。规则起作用的地方是强度 `Off`，那时 `.aiignore` 是唯一的过滤器，分数最多变了 29 分。名为 `build/`、`dist/` 或 `coverage/` 的目录不再仅凭名字被当作生成产物：从 0.9.0 起，里面的文件要有证据才算，手写源码永远不会被挡。
 
 方法、全部 40 行数据，以及过程中遇到的摩擦点和误判，见[公开仓库研究](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-21-public-repo-study.md)（英文）。
 
@@ -130,11 +140,12 @@ At strength 3 the strength already blocks these, so they change nothing that rea
 | 这一行 | 意思 |
 | --- | --- |
 | `Scanned: 8 files, 1.50 MB` | 实际扫了多少内容。`.git/` 和 `node_modules/` 不扫。 |
-| `AI Context Health: 43/100` | 五个维度分别扣分后的结果：噪音（30）、体积（25）、单个文件占比（20）、文件数量（15）、二进制（10）。第一项是规则能改变的；其余四项描述文件夹本身，所以「干净但巨大」也不会是 100 分。 |
+| `AI Context Health: 78/100` | 仓库本身的内容，与强度无关：100 减去噪音项（最多 60）、二进制项（最多 20）和可行动项（最多 15）。体积不计入。把噪音文件从仓库里删掉，这个分数才会升高。 |
+| `Size: … not scored` | 字节数和文件数，仅供参考。 |
 | `What reaches the model` | 应用 `.aiignore` 规则和当前力度之后，模型实际会看到的分数和字节数。 |
 | `Blocked from the model` | 最多列出五个被挡的文件，以及各自的类别和做出决定的规则或力度阈值。 |
-| `Where the points go` | 分数背后的五类损失，低分因此可以解释。 |
-| `Status:` | 把分数翻译成一句话：85 分以上干净，60–84 有噪音，60 分以下噪音太多。 |
+| `Where the points go` | 分数背后的各个计分项，低分因此可以解释。 |
+| `Status:` | 把最大的非零计分项翻译成一句话：有噪音、二进制占主导，或者干净。噪音项为 0 时绝不会说噪音；不满 64 KB 或不满 5 个文件时显示 `Too little to judge`。 |
 | `Top context waste` | 体积最大的五个噪音来源，以及各自被标出来的原因。 |
 | `Review before sharing` | 看起来像凭证或部署脚本的文件。**工具没有说它们一定是密钥**，只是提醒你：把这个仓库贴进聊天窗口之前先看一眼。 |
 | `Suggested .aiignore` | 可以直接复制进忽略文件的行。工具不会替你写。 |
@@ -283,11 +294,12 @@ dsh plugin --profile web add dsh-aiignore
 
 ## 什么算噪音
 
-- **目录**：`dist/`、`build/`、`coverage/`、`.next/`、`.turbo/`
-- **Lockfile**：`package-lock.json`、`pnpm-lock.yaml`、`yarn.lock`
+- **生成产物**：`dist/`、`build/`、`coverage/`、`.next/`、`.turbo/` 目录里的文件——但必须有证据。文件名是工具产出的（`.min.js`、`.d.ts`、`.map`、`.class`、`.pyc`、`lcov.info` 等），或者 git 报告它被忽略，才算生成产物。里面的手写源码永远不算；其余文件列为「不确定」，不计分。
+- **生成的源码**：`generated/` 或 `__generated__/` 目录下的任何文件。判断时不读文件内容。
+- **Lockfile**：一份清单里的 23 个名字，包括 `package-lock.json`、`pnpm-lock.yaml`、`yarn.lock`、`Cargo.lock`、`go.sum`、`Gemfile.lock`、`poetry.lock`、`uv.lock`、`composer.lock`、`Package.resolved`、`pubspec.lock`、`flake.lock`。
 - **日志**：`*.log`
-- **大文件**：超过 1 MB、且没有被更具体的规则命中的单个文件
-- **需要检查**：看起来像凭证的文件名（`.env*`、`secrets.env`、`credentials.json`、`*.pem`、`*.key`）以及路径里带 `deploy` 的文件。`.env.example` 会被识别成模板，标记为通常可以分享。
+- **不算噪音**：超过 1 MB 的单个文件。它只被列为「被力度的体积上限挡住」，不扣分。
+- **需要检查**：不像源码也不像文档、但名字像凭证的文件（`.env*`、`secrets.env`、`credentials.json`、`*.pem`、`*.key`），以及带配置扩展名的 `deploy*` 文件。`.env.example` 会被识别成模板，标记为通常可以分享。
 - **不遍历**：`.git/`、`node_modules/`、`.venv/`、`venv/`、`__pycache__/`、`vendor/`
 
 如果你发现 AI Context Doctor 应该理解的仓库噪音模式，可以提交一个 [context noise example issue](https://github.com/WJDdidi-1/ai-context-doctor/issues/new?template=context-noise-example.md)。
@@ -296,7 +308,7 @@ dsh plugin --profile web add dsh-aiignore
 
 - 不调用任何 AI 服务，不需要 API key，不上传文件。
 - 只有运行 `--write` 时才会改动仓库：它把建议的规则追加到 `.aiignore`；不带 `--write` 的扫描不会写任何文件。
-- 不是 `gitignore` 检查器：它看的是「AI 会读到什么」，不是「git 跟踪什么」，所以被 git 忽略的文件照样会出现。
+- 不是 `gitignore` 检查器：它看的是「AI 会读到什么」，不是「git 跟踪什么」，所以被 git 忽略的文件照样会出现。从 0.9.0 起，git 的答案是判断 `build/`、`dist/`、`coverage/` 成员的一项证据。
 - 不是密钥扫描器。`Review` 列表基于文件名，没有扩展名的 `id_rsa`、粘在 `config.js` 里的密钥都会漏掉。
 - 不统计 token，也不解析代码。分数是体积启发式：可以当真信号，不能当测量结果。
 - 没有通用配置文件。当前力度存在被扫描目录的 `.aiignore.policy.json` 里；扫描上限只能通过 API 和 Harness 插件设置。
@@ -353,7 +365,7 @@ npx ai-context-doctor --json
 
 ## 隐私
 
-全部在本地运行。工具只读取目录项、文件大小，以及规则/策略文件（`.aiignore`、`.aiignore.policy.json`）；不读其他文件内容，不建立网络连接，不存储任何东西。唯一会发到外面的数据，是你用 npm 安装它时 npm 自己发的。
+全部在本地运行。工具只读取目录项、文件大小、规则/策略文件（`.aiignore`、`.aiignore.policy.json`），以及文件夹位于 git 仓库内时 git 自己的跟踪/忽略清单（`git ls-files` 和 `git check-ignore` 只读 `.git/`，不写任何东西）；不读其他文件内容，不建立网络连接，不存储任何东西。唯一会发到外面的数据，是你用 npm 安装它时 npm 自己发的。
 
 ## 开发
 

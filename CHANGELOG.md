@@ -2,6 +2,50 @@
 
 Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.org/).
 
+## 0.9.0
+
+- **The health score is driven by noise and actionable problems, no longer by
+  size.** `healthScore` = 100 − noise term (0 below 1 % of the bytes, up to 60
+  at 30 %) − binary term (0 below 1 %, up to 20 at 10 %) − actionable term (5
+  per suggested rule that removes noise the default strength does not already
+  block, up to 15). It describes the repository's own content; `effectiveScore`
+  ("What reaches the model") keeps its meaning. Volume, file count and "one
+  file dominating" cost nothing and are printed as an unscored `Size` line.
+  On the 40 public repositories of the 2026-12-21 study the score moved from
+  36 / 58.5 / 88 (min / median / max) to 50 / 90.5 / 100; 10 of 40 now score 100.
+  A static-scan estimate, not what an agent actually reads.
+- **The status line names the largest non-zero term** and never says "noise"
+  when the noise term is 0. Under 64 KB or 5 files it says `Too little to
+  judge`. An empty directory says `Nothing to scan` and has no score.
+- **A `build/`, `dist/` or `coverage/` directory is no longer generated output
+  by its name.** A file there is output only with evidence: an emitted file
+  name, or git reporting it as ignored. Hand-written source there is never
+  held back (`src/cmd/dist/build.go`, `internal/coverage/cover.go`, the Java
+  package `org/springframework/boot/build/`). Everything else there is
+  "unsure", listed and not scored. Git is asked once per scan with
+  `git ls-files` and `git check-ignore`; nothing is written and no file
+  contents are read.
+- **Suggested `.aiignore` lines never cover a file the scan lets through.**
+  The bare `dist/` is only suggested when every directory of that name is pure
+  output; otherwise the exact path is. A leading `/` now anchors a pattern to
+  the scanned root.
+- **Source and documentation files are never "environment-like" or a
+  "deployment script"** (`Lib/secrets.py`, `credentials.go`, docs under
+  `docs/deploying/`). `Make.dist` is not an environment template.
+- **15 more lockfile names** (`Cargo.lock`, `go.sum`, `Gemfile.lock`,
+  `Pipfile.lock`, `poetry.lock`, `uv.lock`, `composer.lock`, `mix.lock`,
+  `Package.resolved`, `Podfile.lock`, `pubspec.lock`, `packages.lock.json`,
+  `npm-shrinkwrap.json`, `bun.lock`, `flake.lock`), kept in one list.
+- **A large file is not noise.** Files over 1 MB are listed as held back by
+  the strength's size limit and cost no points. Files under a `generated/` or
+  `__generated__/` directory are reported as generated source.
+- **The `.aiignore` line says what the rules change in what reaches the model
+  at the current strength**, and says so when the answer is nothing.
+- **JSON `schemaVersion` 2**: `healthScore` is redefined and is `null` for an
+  empty directory; `scoreBreakdown[].id` is `noise`, `binary` or `actionable`.
+  New fields: `size`, `largeFiles`, `unknownOutput`, `gitMetadata`,
+  `actionableRules`, `suggestedRulesPoints`.
+
 ## 0.8.0
 
 - **Node 18 and Node 20 are no longer supported**: `engines.node` is now
