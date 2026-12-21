@@ -40,7 +40,7 @@ function assertIncludes(result, text, label) {
 const help = run(['--help']);
 assert(help.status === 0, '--help should exit with 0');
 assertIncludes(help, 'Usage:', '--help output');
-assertIncludes(help, 'node bin/ai-context-doctor.js [directory]', '--help output');
+assertIncludes(help, 'npx -y ai-context-doctor [directory]', '--help output');
 
 const currentDir = run([]);
 assert(currentDir.status === 0, 'current directory scan should exit with 0');
