@@ -2,6 +2,85 @@
 
 Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.org/).
 
+## 0.9.0
+
+- **The health score is driven by noise and actionable problems, no longer by
+  size.** `healthScore` = 100 − noise term (0 below 1 % of the bytes, up to 60
+  at 30 %) − binary term (0 below 1 %, up to 20 at 10 %) − actionable term (5
+  per suggested rule that removes noise the default strength does not already
+  block, up to 15). It describes the repository's own content; `effectiveScore`
+  ("What reaches the model") keeps its meaning. Volume, file count and "one
+  file dominating" cost nothing and are printed as an unscored `Size` line.
+  On the 40 public repositories of the 2026-12-21 study the score moved from
+  36 / 58.5 / 88 (min / median / max) to 50 / 90.5 / 100; 10 of 40 now score 100.
+  A static-scan estimate, not what an agent actually reads.
+- **The status line names the largest non-zero term** and never says "noise"
+  when the noise term is 0. The wording is strong only when that term has lost
+  at least half of its ceiling (noise 30 of 60, binary 10 of 20, actionable
+  7.5 of 15); below it the same term is named plainly — `A little fixable
+  noise found`, `A few binary files reach the model`, `A suggested rule would
+  remove a few avoidable files` — so a repository that lost 0.7 of 20 points
+  no longer reads `Binary files dominate what reaches the model`. Under 64 KB
+  or 5 files it says `Too little to judge`. An empty directory says `Nothing
+  to scan` and has no score.
+- **A `build/`, `dist/` or `coverage/` directory is no longer generated output
+  by its name.** A file there is output only with evidence: an emitted file
+  name, or git reporting it as ignored. Hand-written source there is never
+  held back (`src/cmd/dist/build.go`, `internal/coverage/cover.go`, the Java
+  package `org/springframework/boot/build/`). Everything else there is
+  "unsure", listed and not scored. Git is asked once per scan with
+  `git ls-files` and `git check-ignore`; nothing is written and no file
+  contents are read.
+- **Suggested `.aiignore` lines never cover a file the scan lets through.**
+  The bare `dist/` is only suggested when every directory of that name is pure
+  output; otherwise the exact path is. A leading `/` now anchors a pattern to
+  the scanned root.
+- **Source and documentation files are never "environment-like"**
+  (`Lib/secrets.py`, `credentials.go`). `Make.dist` is not an environment
+  template.
+- **A "deployment script" is named by its own file name, not by `deploy`
+  somewhere in the path** (0.8.0 labelled `docs/deploying/gunicorn.rst`). The
+  name starts with a word `deploy*` or `deployment*` or has a word that ends
+  with `deploy`, compared case-insensitively (`-`, `_` and `.` separate
+  words; a `deployment` that is not the first word, as in a Kubernetes
+  `typha-deployment.yaml` manifest, is not one), with a script extension
+  (`sh`, `bash`, `zsh`, `ksh`, `csh`, `tcsh`, `fish`, `ps1`, `bat`, `cmd`, `py`,
+  `rb`, `pl`, `raku`, `p6`, `pl6`, `lua`, `tcl`, `awk`), a configuration
+  extension (`deploy.json`, `deployment.yaml`) or none (`bin/deploy`):
+  `deploy.sh`, `scripts/deploy.py` and `deployment.py` keep the review hint.
+  Code that is not a script (`src/deployment.go`, `lib/deployer.ts`,
+  `deploy.js`) is never one, whatever it is called, and neither is anything
+  under a documentation directory or with a documentation extension. Known:
+  a workflow or manifest file whose name starts with deploy
+  (`.github/workflows/deploy.yml`, `deploy.json`) gets the same hint, because
+  no file is read to tell a manifest from a configuration file.
+- **The Harness plugin classifies with the scan's evidence.** `dsh-aiignore`
+  called the classifier with a bare path, so after the change above an ignored
+  `dist/app.js` was no longer stopped by the guard, and the plugin's own test
+  suite was not run. It now passes the same evidence the scan collects (new
+  export `evidenceForPath`), and `npm test` runs the plugin suite as well. In
+  the file tree a folder row is noise only when every file below it is output;
+  a folder that holds an unsure or hand-written file is a plain folder. The
+  plugin reads the same git facts as the CLI (`git ls-files`,
+  `git check-ignore`; nothing is written, no file contents are read). This
+  change is in this repository's `plugin/` sources: the published
+  `dsh-aiignore` 0.38.2 depends on `ai-context-doctor` `^0.7.2` and is not
+  affected by this release. The plugin behaviour described here ships with
+  the next plugin release, which raises that range.
+- **15 more lockfile names** (`Cargo.lock`, `go.sum`, `Gemfile.lock`,
+  `Pipfile.lock`, `poetry.lock`, `uv.lock`, `composer.lock`, `mix.lock`,
+  `Package.resolved`, `Podfile.lock`, `pubspec.lock`, `packages.lock.json`,
+  `npm-shrinkwrap.json`, `bun.lock`, `flake.lock`), kept in one list.
+- **A large file is not noise.** Files over 1 MB are listed as held back by
+  the strength's size limit and cost no points. Files under a `generated/` or
+  `__generated__/` directory are reported as generated source.
+- **The `.aiignore` line says what the rules change in what reaches the model
+  at the current strength**, and says so when the answer is nothing.
+- **JSON `schemaVersion` 2**: `healthScore` is redefined and is `null` for an
+  empty directory; `scoreBreakdown[].id` is `noise`, `binary` or `actionable`.
+  New fields: `size`, `largeFiles`, `unknownOutput`, `gitMetadata`,
+  `actionableRules`, `suggestedRulesPoints`.
+
 ## 0.8.0
 
 - **Node 18 and Node 20 are no longer supported**: `engines.node` is now

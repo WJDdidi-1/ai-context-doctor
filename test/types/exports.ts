@@ -2,6 +2,7 @@
 // through package.json's "exports" map. `npm test` runs tsc over this file.
 import {
   CATEGORY_WEIGHTS,
+  LOCKFILES,
   DEFAULT_LEVEL,
   DIMENSIONS,
   LEVELS,
@@ -11,8 +12,15 @@ import {
   contextScore,
   estimateTokens,
   explainPath,
+  evidenceForPath,
   formatBytes,
   isBinaryPath,
+  isHandWrittenCode,
+  HAND_WRITTEN_EXTENSIONS,
+  DOCUMENTATION_EXTENSIONS,
+  isDeploymentScript,
+  isDocumentationPath,
+  SCRIPT_EXTENSIONS,
   isSecretLikeFile,
   isTemplateFile,
   levelBlocksCategory,
@@ -67,6 +75,7 @@ const rules: Set<string> = parseRules('dist/\n*.log\n');
 
 export const publicApi = {
   CATEGORY_WEIGHTS,
+  LOCKFILES,
   DEFAULT_LEVEL,
   DIMENSIONS,
   LEVELS,
@@ -108,7 +117,7 @@ export const publicApi = {
   level: levelFor(DEFAULT_LEVEL),
   blocks: LEVELS.length > 0 ? levelBlocksCategory(LEVELS[0], 'build') : false,
   category: noiseCategory('lockfile'),
-  status: statusFor(100),
+  status: statusFor([]),
   binary: isBinaryPath('a.png'),
   secret: isSecretLikeFile('.env'),
   template: isTemplateFile('.env.example'),

@@ -144,7 +144,7 @@ test('a blocked read recorded through the guard counts the scanner range, not Na
   const root = workspace();
   fs.writeFileSync(path.join(root, 'package.json'), '{"name":"x"}');
   fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'dist', 'bundle.js'), 'x'.repeat(4000));
+  fs.writeFileSync(path.join(root, 'dist', 'bundle.min.js'), 'x'.repeat(4000));
 
   const { ctx } = harness();
   let guard;
@@ -162,7 +162,7 @@ test('a blocked read recorded through the guard counts the scanner range, not Na
   apply(ctx2, { readPolicy: 'deny' });
   assert.equal(typeof guard, 'function', 'the guard is installed');
 
-  const exec = { name: 'read', arguments: { file_path: path.join(root, 'dist', 'bundle.js') }, agent: { session: { meta: { cwd: root } } } };
+  const exec = { name: 'read', arguments: { file_path: path.join(root, 'dist', 'bundle.min.js') }, agent: { session: { meta: { cwd: root } } } };
   const denial = guard(exec);
   assert.ok(typeof denial === 'string' && denial.indexOf('Skipped') !== -1, String(denial));
 

@@ -1,0 +1,100 @@
+{
+  "_source": "reports/research/data/2026-12-21-acd-noise-score-r2/summary.json and aggregate.csv in the OrcaGitProjects workspace: run 85, build e4c107f, 2026-12-21. Copied here so the READMEs and the CHANGELOG can be checked against it without that workspace. test/study-figures.test.js reads it.",
+  "measuredBuild": "e4c107f3e16abe6d9c658942d0488fe7edb550d1",
+  "repositories": 40,
+  "scans": 80,
+  "runsFailed": 0,
+  "timingSeconds": {
+    "min": "0.05",
+    "median": "0.165",
+    "max": "4.02"
+  },
+  "health": {
+    "min": "50",
+    "median": "90.5",
+    "max": "100"
+  },
+  "effective": {
+    "min": "80",
+    "median": "94.0",
+    "max": "100"
+  },
+  "oldHealth": {
+    "min": "36",
+    "median": "58.5",
+    "max": "88"
+  },
+  "oldEffective": {
+    "min": "50",
+    "median": "60.0",
+    "max": "88"
+  },
+  "fullScoreHealth": 10,
+  "fullScoreEffective": 14,
+  "lostPoints": {
+    "noise": "155.8",
+    "binary": "368.4",
+    "actionable": "0"
+  },
+  "spearmanOldVsNewHealth": "0.39",
+  "statusCounts": {
+    "Looks clean for an AI coding agent": 10,
+    "Binary files dominate what reaches the model": 16,
+    "A few binary files reach the model": 6,
+    "A little fixable noise found": 6,
+    "Fixable noise found": 2
+  },
+  "unknownOutput": {
+    "files": 434,
+    "megabytes": "7.7",
+    "repositories": 12
+  },
+  "beforeAfter": {
+    "facebook/react": {
+      "rules": 4,
+      "defaultBefore": "94",
+      "defaultAfter": "94",
+      "offBefore": "54",
+      "offAfter": "83",
+      "kbBefore": "40,172",
+      "kbAfter": "33,606"
+    },
+    "vercel/next.js": {
+      "rules": 25,
+      "defaultBefore": "80",
+      "defaultAfter": "80",
+      "offBefore": "78",
+      "offAfter": "80",
+      "kbBefore": "162,083",
+      "kbAfter": "156,393"
+    },
+    "spring-projects/spring-boot": {
+      "rules": 58,
+      "defaultBefore": "99",
+      "defaultAfter": "99",
+      "offBefore": "99",
+      "offAfter": "99",
+      "kbBefore": "35,142",
+      "kbAfter": "34,836"
+    },
+    "golang/go": {
+      "rules": 34,
+      "defaultBefore": "95",
+      "defaultAfter": "95",
+      "offBefore": "96",
+      "offAfter": "96",
+      "kbBefore": "137,894",
+      "kbAfter": "137,857"
+    },
+    "psf/requests": {
+      "rules": 5,
+      "defaultBefore": "80",
+      "defaultAfter": "80",
+      "offBefore": "80",
+      "offAfter": "80",
+      "kbBefore": "4,347",
+      "kbAfter": "4,333"
+    }
+  },
+  "largestOffGain": 29
+}

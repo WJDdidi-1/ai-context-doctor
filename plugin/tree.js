@@ -1,12 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { classifyPath, estimateTokens, matchesAiignore } from 'ai-context-doctor';
+import { evidenceFor } from './evidence.js';
 
 /** Directories a file manager never needs to page into. */
 const HIDDEN = new Set(['.git']);
 
 /** One page of a directory listing. Deep folders stay bounded. */
 const MAX_ENTRIES = 200;
+
+/** How many files a folder row looks at to earn its verdict. */
+const MAX_VERDICT_FILES = 500;
+
+/** Never walked when a folder row is judged: they are not the folder's own output. */
+const SKIPPED = new Set(['.git', 'node_modules', '.venv', 'vendor']);
 
 /**
  * Turn a requested directory into a path inside the workspace.
@@ -31,22 +38,81 @@ export function resolveDirectory(root, requested) {
 }
 
 /**
+ * Classify one file the way the CLI would, with the evidence the scan collects.
+ *
+ * @param {string} root
+ * @param {string} relative
+ * @param {number} bytes
+ */
+function classifyFile(root, relative, bytes) {
+  return classifyPath(relative, bytes, evidenceFor(root, relative, bytes));
+}
+
+/**
+ * The files below a directory, bounded, with their sizes.
+ *
+ * @param {string} absolute
+ * @param {string} relative
+ * @param {{ relative: string, bytes: number }[]} out
+ * @returns {{ relative: string, bytes: number }[]}
+ */
+function filesBelow(absolute, relative, out = []) {
+  if (out.length >= MAX_VERDICT_FILES) return out;
+  let dirents;
+  try {
+    dirents = fs.readdirSync(absolute, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const dirent of dirents) {
+    if (out.length >= MAX_VERDICT_FILES) break;
+    if (SKIPPED.has(dirent.name)) continue;
+    const child = relative === '' ? dirent.name : `${relative}/${dirent.name}`;
+    if (dirent.isDirectory()) filesBelow(path.join(absolute, dirent.name), child, out);
+    else if (dirent.isFile()) {
+      let bytes = 0;
+      try {
+        bytes = fs.statSync(path.join(absolute, dirent.name)).size;
+      } catch {
+        bytes = 0;
+      }
+      out.push({ relative: child, bytes });
+    }
+  }
+  return out;
+}
+
+/**
  * What the file manager shows for one path.
  *
- * The verdict is the scanner's own classification, so the tree and the report
- * can never disagree about what counts as noise.
+ * The verdict is the scanner's own classification with the scan's evidence, so
+ * the tree and the report can never disagree about what counts as noise.
+ *
+ * A folder's name is not evidence (`dist` can hold hand-written scripts), so a
+ * folder row is noise only when every file below it is output by the
+ * classifier's own rules; then it offers the one rule that covers them all.
  *
  * @param {{ root: string, relative: string, type: 'dir' | 'file', bytes: number, rules: unknown[], state: object }} input
  */
 function describe({ root, relative, type, bytes, rules, state }) {
-  // A directory is noise when its own name is, which the classifier only sees
-  // through a path below it.
-  const classified = type === 'dir' ? classifyPath(`${relative}/`, 0) : classifyPath(relative, bytes);
   const skipped = state !== undefined ? state.skipped.get(relative) : undefined;
   const read = state !== undefined ? state.reads.get(relative) : undefined;
 
   let badge = type === 'dir' ? 'dir' : 'source';
   let reason = '';
+  let classified = { suggestion: null };
+  if (type === 'file') {
+    classified = classifyFile(root, relative, bytes);
+  } else {
+    const files = filesBelow(path.join(root, relative), relative);
+    const verdicts = files.map((file) => classifyFile(root, file.relative, file.bytes));
+    const output = verdicts.filter((item) => item.noise !== undefined);
+    if (files.length > 0 && output.length === verdicts.length) {
+      badge = 'noise';
+      reason = output[0].noise.reason;
+      classified = { suggestion: `${relative}/` };
+    }
+  }
   if (classified.noise !== undefined) {
     badge = 'noise';
     reason = classified.noise.reason;

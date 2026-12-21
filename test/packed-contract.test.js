@@ -112,7 +112,7 @@ test('the packed tarball carries schemaVersion on success and on error', {
   const scan = runInstalledCli(installedBin, ['--json', repoDir]);
   assert.equal(scan.status, 0, `packed --json failed:\n${scan.stdout}\n${scan.stderr}`);
   const report = JSON.parse(scan.stdout);
-  assert.equal(report.schemaVersion, 1);
+  assert.equal(report.schemaVersion, 2);
   assert.equal(Object.keys(report)[0], 'schemaVersion');
   assert.equal(typeof report.healthScore, 'number');
 
@@ -120,7 +120,7 @@ test('the packed tarball carries schemaVersion on success and on error', {
   const failure = runInstalledCli(installedBin, ['--json', missing]);
   assert.equal(failure.status, 1, `packed --json error path failed:\n${failure.stdout}\n${failure.stderr}`);
   const payload = JSON.parse(failure.stdout);
-  assert.equal(payload.schemaVersion, 1);
+  assert.equal(payload.schemaVersion, 2);
   assert.equal(Object.keys(payload)[0], 'schemaVersion');
   assert.equal(payload.error, 'not-a-readable-directory');
   assert.equal(payload.target, missing);

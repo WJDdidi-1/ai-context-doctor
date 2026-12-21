@@ -14,7 +14,7 @@ import { createWorkspaceState, recordSkip, recordRead, recordWrite, allowPath, s
 function tempWorkspace() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aiignore-ui-'));
   fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'dist', 'app.js'), 'x'.repeat(12000));
+  fs.writeFileSync(path.join(root, 'dist', 'app.min.js'), 'x'.repeat(12000));
   fs.mkdirSync(path.join(root, 'src'), { recursive: true });
   fs.writeFileSync(path.join(root, 'src', 'app.js'), 'export const a = 1;\n');
   return root;
@@ -83,19 +83,19 @@ function harness() {
 
 test('a skipped read is recorded once per path and counted on repeats', () => {
   const state = createWorkspaceState();
-  recordSkip(state, { relativePath: 'dist/app.js', bytes: 100, reason: 'generated build output' });
-  recordSkip(state, { relativePath: 'dist/app.js', bytes: 100, reason: 'generated build output' });
+  recordSkip(state, { relativePath: 'dist/app.min.js', bytes: 100, reason: 'generated build output' });
+  recordSkip(state, { relativePath: 'dist/app.min.js', bytes: 100, reason: 'generated build output' });
 
   const [entry] = buildReport({ cwd: '/w', state, policy: 'deny' }).skipped;
   assert.equal(entry.attempts, 2);
-  assert.equal(entry.path, 'dist/app.js');
+  assert.equal(entry.path, 'dist/app.min.js');
 });
 
 test('allowing a path removes it from the skipped list', () => {
   const state = createWorkspaceState();
-  recordSkip(state, { relativePath: 'dist/app.js', bytes: 100, reason: 'generated build output' });
+  recordSkip(state, { relativePath: 'dist/app.min.js', bytes: 100, reason: 'generated build output' });
 
-  assert.equal(allowPath(state, 'dist/app.js'), true);
+  assert.equal(allowPath(state, 'dist/app.min.js'), true);
   assert.equal(allowPath(state, 'nope.js'), false);
   assert.deepEqual(buildReport({ cwd: '/w', state, policy: 'deny' }).skipped, []);
 });
@@ -111,7 +111,7 @@ test('the summary keeps the numbers Optimize is supposed to move', () => {
     effectiveLost: 12,
     effectiveBreakdown: [['build', 10]],
     blockedBytes: 4000,
-    blocked: [{ path: 'dist/app.js', bytes: 4000, reason: 'generated build output' }],
+    blocked: [{ path: 'dist/app.min.js', bytes: 4000, reason: 'generated build output' }],
     topNoise: [{ label: 'dist/', size: 4000, reason: 'generated build output' }],
     suggestedAiignore: ['dist/'],
     truncated: false
@@ -182,8 +182,8 @@ test('report handler answers with the scanned workspace, then the allow route ed
   listeners.get('agent/created')({ agent });
 
   // The guard records one refused read of generated output.
-  const denial = guards[0]({ name: 'read', arguments: { file_path: path.join(root, 'dist', 'app.js') }, agent });
-  assert.match(String(denial), /Skipped dist\/app\.js/);
+  const denial = guards[0]({ name: 'read', arguments: { file_path: path.join(root, 'dist', 'app.min.js') }, agent });
+  assert.match(String(denial), /Skipped dist\/app\.min\.js/);
 
   const first = fakeResponse();
   routes.get('/aiignore/report')(fakeRequest(), first);
@@ -194,7 +194,7 @@ test('report handler answers with the scanned workspace, then the allow route ed
 
   const second = fakeResponse();
   await new Promise((resolve) => {
-    const request = fakeRequest({ method: 'POST', body: JSON.stringify({ path: 'dist/app.js' }) });
+    const request = fakeRequest({ method: 'POST', body: JSON.stringify({ path: 'dist/app.min.js' }) });
     second.end = (body) => {
       second.body = body;
       resolve();
@@ -204,14 +204,14 @@ test('report handler answers with the scanned workspace, then the allow route ed
   assert.equal(JSON.parse(second.body).allowed, true);
 
   // The retry the user just authorised: the same read now goes through.
-  const retry = guards[0]({ name: 'read', arguments: { file_path: path.join(root, 'dist', 'app.js') }, agent });
+  const retry = guards[0]({ name: 'read', arguments: { file_path: path.join(root, 'dist', 'app.min.js') }, agent });
   assert.equal(retry, undefined);
 
   const third = fakeResponse();
   routes.get('/aiignore/report')(fakeRequest(), third);
   const afterAllow = JSON.parse(third.body);
   assert.deepEqual(afterAllow.skipped, []);
-  assert.equal(afterAllow.reads.find((item) => item.path === 'dist/app.js').verdict, 'allowed');
+  assert.equal(afterAllow.reads.find((item) => item.path === 'dist/app.min.js').verdict, 'allowed');
 
   // A file the guard never blocks is still counted, so the panel can show what
   // the session spent as well as what it saved.
@@ -339,7 +339,7 @@ test('the allow route can pre-approve a file the session never tried', async () 
 
   const response = fakeResponse();
   await new Promise((resolve) => {
-    const request = fakeRequest({ method: 'POST', body: JSON.stringify({ path: 'dist/app.js' }) });
+    const request = fakeRequest({ method: 'POST', body: JSON.stringify({ path: 'dist/app.min.js' }) });
     response.end = (body) => {
       response.body = body;
       resolve();
@@ -351,7 +351,7 @@ test('the allow route can pre-approve a file the session never tried', async () 
 
   const report = fakeResponse();
   routes.get('/aiignore/report')(fakeRequest(), report);
-  assert.ok(JSON.parse(report.body).allowed.includes('dist/app.js'));
+  assert.ok(JSON.parse(report.body).allowed.includes('dist/app.min.js'));
 });
 
 test('the session file list merges reads and writes without double counting', () => {

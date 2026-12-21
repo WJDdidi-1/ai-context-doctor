@@ -13,9 +13,9 @@
 npx ai-context-doctor
 ```
 
-不用安装、不用登录、不需要 API key、不上传任何东西。它只看文件名、大小，以及你的忽略/策略文件。
+不用安装、不用登录、不需要 API key、不上传任何东西。它只看文件名、大小、git 的跟踪/忽略状态，以及你的忽略/策略文件；不读文件内容。
 
-**它不是什么。** 它不测量 agent 实际读了什么，也不声称能省多少 token：它给出的每个分数都是基于文件名和大小的静态扫描估计值，agent 实际读进什么取决于 agent 本身。它不是密钥扫描器，CLI 本身也不拦截任何读取——它只报告和建议，只有 `--write` 会改文件。
+**它不是什么。** 它不测量 agent 实际读了什么，也不声称能省多少 token：它给出的每个分数都是基于文件名、大小和 git 元数据的静态扫描估计值，agent 实际读进什么取决于 agent 本身。它不是密钥扫描器，CLI 本身也不拦截任何读取——它只报告和建议，只有 `--write` 会改文件。
 
 ## 跑起来是什么样
 
@@ -27,48 +27,29 @@ AI Context Doctor
 Repo: demo-ai-context-noise-repo
 Scanned: 8 files, 1.50 MB
 
-AI Context Health: 43/100
-Status: Too much noise for an AI coding agent
+Size: 1.50 MB in 8 files · not scored: an agent reads a subset.
 
-What reaches the model: 78/100
-  strength 3 (Balanced) · 335.0 KB of 1.50 MB let through
+AI Context Health: 78/100
+  Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
+Status: A little fixable noise found
+Where the points go:
+  context noise          --21.7 / 60
+  binary payloads        -    0 / 20
+  actionable rules       -    0 / 15
+
+What reaches the model: 100/100
+  the current strength plus .aiignore rules · strength 3 (Balanced) · 335.0 KB of 1.50 MB let through
 
 Blocked from the model:
 - coverage/lcov.info           16.7 KB   build · category rule at strength 3 (Balanced)
-- data/export.json             1.00 MB   large · file > 1.00 MB at strength 3 (Balanced)
-- dist/app.bundle.js          106.9 KB   build · category rule at strength 3 (Balanced)
-- logs/dev.log                 18.4 KB   log · category rule at strength 3 (Balanced)
-- package-lock.json            35.2 KB   lockfile · category rule at strength 3 (Balanced)
-
-Where the points go:
-  context noise          - 21.3 / 30
-  context volume         - 16.2 / 25
-  one file dominating    -   20 / 20
-  file sprawl            -    0 / 15
-  binary payloads        -    0 / 10
-
-Context noise estimate:
-78% likely noise
-22% likely useful source context
-
-Top context waste:
-1. data/export.json            1.00 MB   large file
-2. dist/                      106.9 KB   generated build output
-3. package-lock.json           35.2 KB   lockfile
-4. logs/dev.log                18.4 KB   local log file
-5. coverage/                   16.7 KB   test coverage output
-
-Review before sharing:
-- .env.example             environment template (usually safe to share)
-- scripts/deploy.sh        deployment script
-
+…
 Suggested .aiignore:
-coverage/
-dist/
 *.log
 package-lock.json
+coverage/
+dist/
 
-At strength 3 the strength already blocks these, so they change nothing that reaches the model. They bite at a lower strength.
+At strength 3 the strength already blocks these files: writing them changes nothing that reaches the model.
 
 Next step:
 Run this before asking your coding agent to inspect a larger repo.
@@ -78,7 +59,7 @@ Run this before asking your coding agent to inspect a larger repo.
 
 ## 在真实仓库上
 
-2026-12-21 在 [`vuejs/core`](https://github.com/vuejs/core)（`f6d7e14`）的浅克隆上运行 `npx ai-context-doctor@0.8.0 ./vuejs-core` 的真实输出，中间几段略去：
+2026-12-21 在 [`vuejs/core`](https://github.com/vuejs/core)（`f6d7e14`）的浅克隆上运行本版本的真实输出，中间几段略去：
 
 ```text
 AI Context Doctor
@@ -86,11 +67,18 @@ AI Context Doctor
 Repo: vuejs-core
 Scanned: 705 files, 6.58 MB
 
-AI Context Health: 71/100
-Status: Some context noise found
+Size: 6.58 MB in 705 files · not scored: an agent reads a subset.
 
-What reaches the model: 71/100
-  strength 3 (Balanced) · 6.39 MB of 6.58 MB let through
+AI Context Health: 83/100
+  Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
+Status: Binary files dominate what reaches the model
+Where the points go:
+  context noise          - -3.9 / 60
+  binary payloads        -  -13 / 20
+  actionable rules       -    0 / 15
+
+What reaches the model: 87/100
+  the current strength plus .aiignore rules · strength 3 (Balanced) · 6.39 MB of 6.58 MB let through
 
 Blocked from the model:
 - pnpm-lock.yaml              192.8 KB   lockfile · category rule at strength 3 (Balanced)
@@ -98,30 +86,33 @@ Blocked from the model:
 Suggested .aiignore:
 pnpm-lock.yaml
 
-At strength 3 the strength already blocks these, so they change nothing that reaches the model. They bite at a lower strength.
+At strength 3 the strength already blocks these files: writing them changes nothing that reaches the model.
+
+Next step:
+Run this before asking your coding agent to inspect a larger repo.
 ```
 
-同一条命令还跑了 40 个知名公开仓库（TypeScript/JavaScript、Python、Go、Rust、Java、C）。80 次扫描没有一次失败，单次耗时 0.78 秒到 4.25 秒，中位数 0.95 秒（含 `npx` 启动）。
+同一个构建还跑了 40 个知名公开仓库（TypeScript/JavaScript、Python、Go、Rust、Java、C），版本与 0.8.0 研究完全相同。80 次扫描没有一次失败。单次耗时 0.05 秒到 4.02 秒，中位数 0.165 秒（直接用 `node` 启动；0.8.0 的耗时是经 `npx` 测的，两者不可比）。
 
 | 40 个公开仓库 | 最低 | 中位数 | 最高 |
 | --- | --- | --- | --- |
-| `AI Context Health` | 36 | 58.5 | 88 |
-| `What reaches the model`（默认强度，无 `.aiignore`） | 50 | 60 | 88 |
-| `Context noise estimate`（占扫描字节的比例） | 0 % | 5.5 % | 49 % |
+| `AI Context Health` | 50 | 90.5 | 100 |
+| `What reaches the model`（默认强度，无 `.aiignore`） | 80 | 94.0 | 100 |
+| `Context noise estimate`（占扫描字节的比例） | 0 % | 0.0 % | 16 % |
 
-健康分数请当作体积估计来读，不是对代码的评价：在这 40 个仓库里，扣掉的分数有 58.0 % 来自总体积、24.3 % 来自文件数，来自噪音的只有 7.9 %。
+健康分数现在由噪音和可行动的问题决定，不再由体积决定。在 0.8.0 里，这 40 个仓库扣掉的分数有 58.0 % 来自总体积、24.3 % 来自文件数；现在体积不扣分，只作为不计分的 `Size` 行打印出来，因为 agent 读的是仓库的一个子集，仓库大不等于仓库不好。40 个仓库扣掉的分数现在是噪音 155.8、二进制 368.4、可行动规则 0；正好 100 分的有 10 个。
 
 `--write` 会把建议的规则写进 `.aiignore`。在其中 5 个仓库上，对比工具写入这个文件之前和之后（`What reaches the model`；静态扫描估计值，不是 agent 实际读到的东西）：
 
 | 仓库 | 默认强度：之前 → 之后 | 强度 `Off`（只靠规则）：之前 → 之后 | `Off` 下放行的 KB：之前 → 之后 |
 | --- | --- | --- | --- |
-| `facebook/react` | 59 → 59 | 53 → 57 | 40,172 → 33,619 |
-| `vercel/next.js` | 57 → 57 | 50 → 51 | 162,082 → 152,526 |
-| `spring-projects/spring-boot` | 60 → 60 | 58 → 60 | 35,142 → 33,444 |
-| `golang/go` | 59 → 59 | 54 → 54 | 137,894 → 137,210 |
-| `psf/requests` | 63 → 63 | 36 → 36 | 4,347 → 4,332 |
+| `facebook/react` | 94 → 94 | 54 → 83 | 40,172 → 33,606 |
+| `vercel/next.js` | 80 → 80 | 78 → 80 | 162,083 → 156,393 |
+| `spring-projects/spring-boot` | 99 → 99 | 99 → 99 | 35,142 → 34,836 |
+| `golang/go` | 95 → 95 | 96 → 96 | 137,894 → 137,857 |
+| `psf/requests` | 80 → 80 | 80 → 80 | 4,347 → 4,333 |
 
-在默认强度下规则不改变任何东西，上面输出的最后一行就是这么说的：强度本身已经把那些文件挡住了。规则起作用的地方是强度 `Off`，那时 `.aiignore` 是唯一的过滤器，即便如此分数也最多只变了 4 分。提交这个文件之前有一件事要检查：名为 `build/`、`dist/` 或 `coverage/` 的目录会被当作生成产物，哪怕里面是手写源码。
+在默认强度下规则不改变任何东西，上面输出的最后一行就是这么说的：强度本身已经把那些文件挡住了。规则起作用的地方是强度 `Off`，那时 `.aiignore` 是唯一的过滤器，分数最多变了 29 分。名为 `build/`、`dist/` 或 `coverage/` 的目录不再仅凭名字被当作生成产物：从 0.9.0 起，里面的文件要有证据才算，手写源码永远不会被挡。
 
 方法、全部 40 行数据，以及过程中遇到的摩擦点和误判，见[公开仓库研究](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-21-public-repo-study.md)（英文）。
 
@@ -130,11 +121,12 @@ At strength 3 the strength already blocks these, so they change nothing that rea
 | 这一行 | 意思 |
 | --- | --- |
 | `Scanned: 8 files, 1.50 MB` | 实际扫了多少内容。`.git/` 和 `node_modules/` 不扫。 |
-| `AI Context Health: 43/100` | 五个维度分别扣分后的结果：噪音（30）、体积（25）、单个文件占比（20）、文件数量（15）、二进制（10）。第一项是规则能改变的；其余四项描述文件夹本身，所以「干净但巨大」也不会是 100 分。 |
+| `AI Context Health: 78/100` | 仓库本身的内容，与强度无关：100 减去噪音项（最多 60）、二进制项（最多 20）和可行动项（最多 15）。体积不计入。把噪音文件从仓库里删掉，这个分数才会升高。 |
+| `Size: … not scored` | 字节数和文件数，仅供参考。 |
 | `What reaches the model` | 应用 `.aiignore` 规则和当前力度之后，模型实际会看到的分数和字节数。 |
 | `Blocked from the model` | 最多列出五个被挡的文件，以及各自的类别和做出决定的规则或力度阈值。 |
-| `Where the points go` | 分数背后的五类损失，低分因此可以解释。 |
-| `Status:` | 把分数翻译成一句话：85 分以上干净，60–84 有噪音，60 分以下噪音太多。 |
+| `Where the points go` | 分数背后的各个计分项，低分因此可以解释。 |
+| `Status:` | 把最大的非零计分项翻译成一句话。只有该项失分达到上限的一半，才用强措辞（`Fixable noise found`、`Binary files dominate what reaches the model`）；不到一半时用 `A little fixable noise found` 或 `A few binary files reach the model`。噪音项为 0 时绝不会说噪音；不满 64 KB 或不满 5 个文件时显示 `Too little to judge`。 |
 | `Top context waste` | 体积最大的五个噪音来源，以及各自被标出来的原因。 |
 | `Review before sharing` | 看起来像凭证或部署脚本的文件。**工具没有说它们一定是密钥**，只是提醒你：把这个仓库贴进聊天窗口之前先看一眼。 |
 | `Suggested .aiignore` | 可以直接复制进忽略文件的行。工具不会替你写。 |
@@ -238,16 +230,63 @@ npx ai-context-doctor --write
 npx ai-context-doctor ./some-repo --json
 ```
 
-返回 `repo`、`healthScore`、`effectiveScore`、`status`、`noisePercent`、`usefulPercent`、`scannedBytes`、`scannedFiles`、`allowedBytes`、`allowedFiles`、`blockedFiles`、`blockedBytes`、`topNoise`、`review`、`suggestedAiignore`、`scoreBreakdown`、`scoreLost`，以及 `strength` / `strengthLabel`（这次评分用的力度，方便两次运行对比）、`suggestedRulesChangeTheScore`（写出这些建议规则在当前力度下是否真的会改变分数——默认力度 3 下通常不会，因为力度本身已经挡住了那些类别，命令行会直接说出来）；触发扫描上限时还会带 `truncated: true`。
+返回 `schemaVersion`、`repo`、`scannedFiles`、`scannedBytes`、`healthScore`、`status`、`noisePercent`、`usefulPercent`、`topNoise`、`scoreBreakdown`（健康分背后的计分项：`noise`、`binary`、`actionable`）、`scoreLost`、`effectiveScore`、`effectiveScoreWithoutRules`、`rulesChangeTheScore`、`suggestedRulesChangeTheScore`、`suggestedRulesPoints`、`actionableRules`、`effectiveBreakdown`、`effectiveLost`、`blockedBytes`、`blockedFiles`、`allowedBytes`、`allowedFiles`、`largestBytes`、`binaryBytes`、`size`、`largeFiles`、`unknownOutput`、`gitMetadata`、`blocked`、`blockedDetails`（别名 `blockedReasons`：逐文件一条，带 `rule`、`matchedRule`、`category`、`level`、`levelLabel`、`blockedBy`、`source`，因力度被挡时还有 `levelReason` / `limitBytes`）、`review`、`suggestedAiignore`、`tokenEstimate`，以及 `strength` / `strengthLabel`（这次评分用的力度，方便两次运行对比）。`size`、`largeFiles` 和 `unknownOutput` 只报告、不计分：`unknownOutput` 是构建目录下没有任何证据、说不清是不是产物的文件数。默认力度 3 下写建议规则通常不会改变分数——力度本身已经挡住了那些类别——命令行会直接说出来，而不是暗示这个文件有用。触发扫描上限时还会带 `truncated: true`。
 
-`blocked` 里每个路径标签都带 `rule`（匹配到的规则文本，力度挡住时为 `null`）、`category`、`level` / `levelLabel` 和 `blockedBy`（`rule` 或 `level`），`files` 再列出该标签下的每个文件。`blockedDetails` / `blockedReasons` 则是逐文件的完整列表：`path`、`bytes`、`reason`、`category`、`rule` / `matchedRule`、`blockedBy` / `source`、`level` / `levelLabel`；因大小被挡时还带 `levelReason: "size"` 与 `limitBytes`，因类别被挡时是 `levelReason: "category"`。这样一条 `dist/app.js` 记录能直接回答「哪条规则、哪一类、哪一档力度」。
+`blocked` 里每个路径标签都带 `rule`（匹配到的规则文本，力度挡住时为 `null`）、`category`、`level` / `levelLabel` 和 `blockedBy`（`rule` 或 `level`），`files` 再列出该标签下的每个文件。这样一条 `dist/app.js` 记录能直接回答「哪条规则、哪一类、哪一档力度」。
 
 加上 `--write` 时会多一个 `write` 对象：`path`、`created`、`added`、`written`、`dryRun`。
+
+在一个没有 git 元数据的小仓库上——六个源码文件、一个 `package-lock.json`、一个 `dist/`（里面有产物 `app.min.js` 和一个普通脚本 `app.js`）、一个 `deploy.sh` 和一张 2 KB 的 logo——运行 `npx ai-context-doctor ./some-repo --json`，输出是：
+
+```json
+{
+  "schemaVersion": 2,
+  "repo": "some-repo",
+  "scannedFiles": 12,
+  "scannedBytes": 175438,
+  "healthScore": 96,
+  "status": "A little fixable noise found",
+  "noisePercent": 3,
+  "usefulPercent": 97,
+  "topNoise": [{"path": "package-lock.json", "bytes": 2840, "reason": "lockfile"}, {"path": "dist/", "bytes": 2048, "reason": "generated build output"}],
+  "scoreBreakdown": [{"id": "noise", "label": "context noise", "hint": "likely-unneeded text in the repository: generated output, lockfiles, logs, generated source", "weight": 60, "lost": 3.7, "points": 6.2, "share": 2.8, "bytes": 4888, "detail": [{"id": "large", "label": "large", "bytes": 2048, "share": 1.2}, {"id": "lockfile", "label": "lockfile", "bytes": 2840, "share": 1.6}]}, {"id": "binary", "label": "binary payloads", "hint": "bytes an LLM cannot read as text", "weight": 20, "lost": 0.4, "points": 1.9, "share": 1.2, "bytes": 2048, "detail": null}, {"id": "actionable", "label": "actionable rules", "hint": "noise a suggested rule would remove and the default strength does not already block", "weight": 15, "lost": 0, "points": 0, "share": 0, "bytes": 0, "detail": []}],
+  "scoreLost": 4.1,
+  "effectiveScore": 100,
+  "effectiveScoreWithoutRules": 100,
+  "rulesChangeTheScore": false,
+  "suggestedRulesChangeTheScore": false,
+  "suggestedRulesPoints": 0,
+  "actionableRules": [],
+  "effectiveBreakdown": [{"id": "noise", "label": "context noise", "hint": "likely-unneeded text in the repository: generated output, lockfiles, logs, generated source", "weight": 60, "lost": 0, "points": 0, "share": 0, "bytes": 0, "detail": []}, {"id": "binary", "label": "binary payloads", "hint": "bytes an LLM cannot read as text", "weight": 20, "lost": 0.4, "points": 2.2, "share": 1.2, "bytes": 2048, "detail": null}, {"id": "actionable", "label": "actionable rules", "hint": "noise a suggested rule would remove and the default strength does not already block", "weight": 15, "lost": 0, "points": 0, "share": 0, "bytes": 0, "detail": []}],
+  "effectiveLost": 0.4,
+  "blockedBytes": 4888,
+  "blockedFiles": 2,
+  "allowedBytes": 170550,
+  "allowedFiles": 10,
+  "largestBytes": 29700,
+  "binaryBytes": 2048,
+  "size": {"files": 12, "bytes": 175438, "largestBytes": 29700, "largestPercent": 16.9},
+  "largeFiles": {"files": 0, "bytes": 0},
+  "unknownOutput": {"files": 1, "bytes": 1024},
+  "gitMetadata": false,
+  "blocked": [{"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "rule": null, "rules": [], "category": "lockfile", "categories": ["lockfile"], "level": 3, "levelLabel": "Balanced", "blockedBy": "level", "source": "level", "files": [{"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}]}, {"path": "dist/", "bytes": 2048, "reason": "generated build output", "rule": null, "rules": [], "category": "build", "categories": ["build"], "level": 3, "levelLabel": "Balanced", "blockedBy": "level", "source": "level", "files": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}]}],
+  "blockedDetails": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}, {"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}],
+  "blockedReasons": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}, {"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}],
+  "review": [{"path": "deploy.sh", "reason": "deployment script"}],
+  "suggestedAiignore": ["package-lock.json", "dist/app.min.js"],
+  "tokenEstimate": {"noise": {"min": 1131, "max": 1587}, "useful": {"min": 39479, "max": 55373}},
+  "strength": 3,
+  "strengthLabel": "Balanced"
+}
+```
+
+`healthScore` 是 100 减去 `scoreBreakdown` 里的各项；`effectiveScore` 是套用力度和 `.aiignore` 之后的同一套算式。`dist/app.js` 就是 `unknownOutput` 里那一个文件：它在构建目录里，但没有任何证据说明它是不是产物，所以只列出来、不计分。
 
 如果传入的路径不是可读目录，`--json` 只会输出一个 JSON 对象（不会先打印横幅），并以退出码 1 结束，CI 可以直接解析失败原因：
 
 ```json
 {
+  "schemaVersion": 2,
   "error": "not-a-readable-directory",
   "message": "/path/you/passed is not a readable directory.",
   "target": "/path/you/passed"
@@ -275,19 +314,22 @@ console.log(report.healthScore, report.topNoise);
 dsh plugin --profile web add dsh-aiignore
 ```
 
-插件还会在右侧栏加一个 **AIignore** 标签（从输入框旁的文件夹按钮打开）。它一打开就是 **保护** 页：这次对话里有多少读取既是噪音、又已经被你的规则挡住，以及这些内容大约多少 tokens 从没有进入模型。优化之前它说的是实话版本——「2 次读取是噪音，仍然会进模型」——按钮因此有个可衡量的对象。下面只有一个主按钮「一键优化」：重新扫描、补上缺的规则、重新读取这次对话，并给出分数前后对比；没有可补的时候它会直说，而不是假装做了什么。紧挨着计数下面就是**力度阶梯**：五档，每档直接标出这个文件夹在这一档下的分数，所以在切换之前就能看到代价；点一档就生效，并当场重新评分。再下面一行是「再严格一档」，直接带上数字（「会多挡下 2 个文件，约 65k–81k tokens」）。**文件** 页按目录浏览工作区，并把三个标签的判断标准写在筛选器下面——噪音是构建产物、锁文件或日志，需留意是先看一眼再决定（环境文件、部署脚本、大数据文件），已在 .aiignore 是已经有规则挡住——接着列出扫描器还能补的规则，点一下就写入；**设置** 页放 `.aiignore` 的逐行清单（每行带 ×）、给 AI 的说明，以及折叠在底部的五维算法，力度则指向保护页。面板跟随 Harness 的浅色与深色主题。
+插件还会在右侧栏加一个 **AIignore** 标签（从输入框旁的文件夹按钮打开）。它一打开就是 **保护** 页：这次对话里有多少读取既是噪音、又已经被你的规则挡住，以及这些内容大约多少 tokens 从没有进入模型。优化之前它说的是实话版本——「2 次读取是噪音，仍然会进模型」——按钮因此有个可衡量的对象。下面只有一个主按钮「一键优化」：重新扫描、补上缺的规则、重新读取这次对话，并给出分数前后对比；没有可补的时候它会直说，而不是假装做了什么。紧挨着计数下面就是**力度阶梯**：五档，每档直接标出这个文件夹在这一档下的分数，所以在切换之前就能看到代价；点一档就生效，并当场重新评分。再下面一行是「再严格一档」，直接带上数字（「会多挡下 2 个文件，约 65k–81k tokens」）。**文件** 页按目录浏览工作区，并把三个标签的判断标准写在筛选器下面——噪音是构建产物、锁文件或日志，需留意是先看一眼再决定（环境文件、部署脚本、大数据文件），已在 .aiignore 是已经有规则挡住——接着列出扫描器还能补的规则，点一下就写入；**设置** 页放 `.aiignore` 的逐行清单（每行带 ×）、给 AI 的说明，以及折叠在底部的评分明细（噪音、二进制、建议规则），力度则指向保护页。面板跟随 Harness 的浅色与深色主题。
 
 ![右侧栏里的上下文标签](https://raw.githubusercontent.com/WJDdidi-1/ai-context-doctor/main/docs/assets/panel-protection-light.png)
+
+插件用和命令行相同的证据做判断：在 git 仓库里，git 报告被忽略的 `dist/` 普通脚本会被挡下；没有 git 元数据时它不被挡，只列为「不确定」。插件的测试套件随 `npm test` 一起运行。
 
 它声明了 `engines.dsh: ">=0.2.0"`：Harness 会在安装前检查这个范围，不符合就拒绝安装，而不是加载一半；同时需要 Node.js 18 或更新版本。在 [插件市场索引](https://raw.githubusercontent.com/WJDdidi-1/ai-context-doctor/main/market/index.json) 里它归在**上下文质量**分类下，带三个标签：*不联网*、*装好即用*、*在侧栏里*。没有侧栏服务时，同一个按钮会把面板打开成浮层卡片。源码、配置项与限制见 [`plugin/README.md`](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/plugin/README.md)。
 
 ## 什么算噪音
 
-- **目录**：`dist/`、`build/`、`coverage/`、`.next/`、`.turbo/`
-- **Lockfile**：`package-lock.json`、`pnpm-lock.yaml`、`yarn.lock`
+- **生成产物**：`dist/`、`build/`、`coverage/`、`.next/`、`.turbo/` 目录里的文件——但必须有证据。文件名是工具产出的（`.min.js`、`.d.ts`、`.map`、`.class`、`.pyc`、`lcov.info` 等），或者 git 报告它被忽略，才算生成产物。里面的手写源码永远不算；其余文件列为「不确定」，不计分。
+- **生成的源码**：`generated/` 或 `__generated__/` 目录下的任何文件。判断时不读文件内容。
+- **Lockfile**：一份清单里的 23 个名字，包括 `package-lock.json`、`pnpm-lock.yaml`、`yarn.lock`、`Cargo.lock`、`go.sum`、`Gemfile.lock`、`poetry.lock`、`uv.lock`、`composer.lock`、`Package.resolved`、`pubspec.lock`、`flake.lock`。
 - **日志**：`*.log`
-- **大文件**：超过 1 MB、且没有被更具体的规则命中的单个文件
-- **需要检查**：看起来像凭证的文件名（`.env*`、`secrets.env`、`credentials.json`、`*.pem`、`*.key`）以及路径里带 `deploy` 的文件。`.env.example` 会被识别成模板，标记为通常可以分享。
+- **不算噪音**：超过 1 MB 的单个文件。它只被列为「被力度的体积上限挡住」，不扣分。
+- **需要检查**：不像源码也不像文档、但名字像凭证的文件（`.env*`、`secrets.env`、`credentials.json`、`*.pem`、`*.key`），以及部署脚本：名字的第一个词是 `deploy*`/`deployment*`，或者有一个词以 `deploy` 结尾（`prod-deploy.sh`；Kubernetes 的 `typha-deployment.yaml` 清单不算），扩展名是脚本类（`deploy.sh`、`deploy.py`）或配置类（`deploy.json`），或者没有扩展名（`bin/deploy`）。不是脚本的代码（`src/deployment.go`、`lib/deployer.ts`）和文档目录下的任何文件永远不算。`.env.example` 会被识别成模板，标记为通常可以分享。
 - **不遍历**：`.git/`、`node_modules/`、`.venv/`、`venv/`、`__pycache__/`、`vendor/`
 
 如果你发现 AI Context Doctor 应该理解的仓库噪音模式，可以提交一个 [context noise example issue](https://github.com/WJDdidi-1/ai-context-doctor/issues/new?template=context-noise-example.md)。
@@ -296,7 +338,7 @@ dsh plugin --profile web add dsh-aiignore
 
 - 不调用任何 AI 服务，不需要 API key，不上传文件。
 - 只有运行 `--write` 时才会改动仓库：它把建议的规则追加到 `.aiignore`；不带 `--write` 的扫描不会写任何文件。
-- 不是 `gitignore` 检查器：它看的是「AI 会读到什么」，不是「git 跟踪什么」，所以被 git 忽略的文件照样会出现。
+- 不是 `gitignore` 检查器：它看的是「AI 会读到什么」，不是「git 跟踪什么」，所以被 git 忽略的文件照样会出现。从 0.9.0 起，git 的答案是判断 `build/`、`dist/`、`coverage/` 成员的一项证据。
 - 不是密钥扫描器。`Review` 列表基于文件名，没有扩展名的 `id_rsa`、粘在 `config.js` 里的密钥都会漏掉。
 - 不统计 token，也不解析代码。分数是体积启发式：可以当真信号，不能当测量结果。
 - 没有通用配置文件。当前力度存在被扫描目录的 `.aiignore.policy.json` 里；扫描上限只能通过 API 和 Harness 插件设置。
@@ -353,7 +395,7 @@ npx ai-context-doctor --json
 
 ## 隐私
 
-全部在本地运行。工具只读取目录项、文件大小，以及规则/策略文件（`.aiignore`、`.aiignore.policy.json`）；不读其他文件内容，不建立网络连接，不存储任何东西。唯一会发到外面的数据，是你用 npm 安装它时 npm 自己发的。
+全部在本地运行。工具只读取目录项、文件大小、规则/策略文件（`.aiignore`、`.aiignore.policy.json`），以及文件夹位于 git 仓库内时 git 自己的跟踪/忽略清单（`git ls-files` 和 `git check-ignore` 只读 `.git/`，不写任何东西）；不读其他文件内容，不建立网络连接，不存储任何东西。唯一会发到外面的数据，是你用 npm 安装它时 npm 自己发的。
 
 ## 开发
 

@@ -15,7 +15,7 @@ function tempWorkspace() {
   fs.mkdirSync(path.join(root, 'src'), { recursive: true });
   fs.writeFileSync(path.join(root, 'src', 'index.js'), 'export const a = 1;\n');
   fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'dist', 'bundle.js'), 'x'.repeat(80 * 1024));
+  fs.writeFileSync(path.join(root, 'dist', 'bundle.min.js'), 'x'.repeat(80 * 1024));
   fs.writeFileSync(path.join(root, 'package-lock.json'), 'y'.repeat(6000));
   fs.writeFileSync(path.join(root, 'dev.log'), 'z'.repeat(3000));
   return root;

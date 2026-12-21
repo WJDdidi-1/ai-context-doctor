@@ -9,7 +9,7 @@ process.env.DSH_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'aiignore-home-'));
 import { formatDenial } from '../index.js';
 
 const decision = {
-  relativePath: 'dist/bundle.js',
+  relativePath: 'dist/bundle.min.js',
   bytes: 146_000,
   reason: 'generated build output',
   tokens: { min: 33_000, max: 47_000 }
@@ -18,7 +18,7 @@ const decision = {
 test('the refusal names the file, the reason, and the cost', () => {
   const message = formatDenial(decision);
 
-  assert.match(message, /dist\/bundle\.js/);
+  assert.match(message, /dist\/bundle\.min\.js/);
   assert.match(message, /generated build output/);
   assert.match(message, /142\.6 KB/);
   assert.match(message, /tokens/);

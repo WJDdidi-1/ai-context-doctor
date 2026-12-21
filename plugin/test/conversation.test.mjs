@@ -11,6 +11,12 @@ const { projectionPath, readProjection, conversationReport } = await import('../
 
 const SESSION = 'session-11111111-2222-3333-4444-555555555555';
 
+// The conversation report's relative paths carry the platform's separator
+// (`path.relative` gives backslashes on Windows). Compare them as POSIX
+// paths, so the suite holds on Windows too, where it runs since `npm test`
+// includes it.
+const posix = (value) => value.split('\\').join('/');
+
 function makeHome() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'aicd-conv-'));
   const workspace = path.join(home, 'work');
@@ -89,13 +95,13 @@ test('a conversation that only read source files scores 100', () => {
 test('noise reads are named, cost score, and become the suggested rules', () => {
   const { home, workspace } = makeHome();
   fs.mkdirSync(path.join(workspace, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(workspace, 'dist', 'bundle.js'), 'x'.repeat(4000));
+  fs.writeFileSync(path.join(workspace, 'dist', 'bundle.min.js'), 'x'.repeat(4000));
   fs.writeFileSync(path.join(workspace, 'app.js'), 'y'.repeat(400));
   writeProjection(home, SESSION, {
     cwd: workspace,
     title: 'Wandered into dist',
     fileOps: [
-      { seq: 1, kind: 'read', tool: 'read', err: false, added: 0, removed: 0, path: path.join(workspace, 'dist', 'bundle.js'), time: 10 },
+      { seq: 1, kind: 'read', tool: 'read', err: false, added: 0, removed: 0, path: path.join(workspace, 'dist', 'bundle.min.js'), time: 10 },
       { seq: 2, kind: 'read', tool: 'read', err: false, added: 0, removed: 0, path: path.join(workspace, 'app.js'), time: 20 }
     ]
   });
@@ -103,21 +109,24 @@ test('noise reads are named, cost score, and become the suggested rules', () => 
   const report = conversationReport(SESSION, { home });
   assert.equal(report.score < 100, true, 'a noisy read has to cost something');
   assert.equal(report.noise.length, 1);
-  assert.equal(report.noise[0].relativePath, 'dist/bundle.js');
-  assert.equal(report.noise[0].path, 'dist/bundle.js');
+  assert.equal(posix(report.noise[0].relativePath), 'dist/bundle.min.js');
+  assert.equal(posix(report.noise[0].path), 'dist/bundle.min.js');
   assert.equal(report.noiseBytes, 4000);
+  // Regression for the Windows separator: the projection's paths are native
+  // there (`dist\bundle.min.js`), and the rule made from them must still be
+  // `dist/`. Before the fix it was the file's own name, with backslashes.
   assert.deepEqual(report.suggestedAiignore, ['dist/']);
 });
 
 test('what a rule keeps out is scored separately from what the conversation read', () => {
   const { home, workspace } = makeHome();
   fs.mkdirSync(path.join(workspace, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(workspace, 'dist', 'bundle.js'), 'x'.repeat(4000));
+  fs.writeFileSync(path.join(workspace, 'dist', 'bundle.min.js'), 'x'.repeat(4000));
   writeProjection(home, SESSION, {
     cwd: workspace,
     title: 'Wandered into dist',
     fileOps: [
-      { seq: 1, kind: 'read', tool: 'read', err: false, added: 0, removed: 0, path: path.join(workspace, 'dist', 'bundle.js'), time: 10 }
+      { seq: 1, kind: 'read', tool: 'read', err: false, added: 0, removed: 0, path: path.join(workspace, 'dist', 'bundle.min.js'), time: 10 }
     ]
   });
 
@@ -134,7 +143,7 @@ test('what a rule keeps out is scored separately from what the conversation read
   assert.equal(after.score, off.score, 'the reads already happened');
   assert.equal(after.effectiveScore, 100);
   assert.equal(after.coveredBytes, 4000);
-  assert.deepEqual(after.covered.map((entry) => entry.path), ['dist/bundle.js']);
+  assert.deepEqual(after.covered.map((entry) => posix(entry.path)), ['dist/bundle.min.js']);
   assert.equal(after.covered[0].reason, 'listed in .aiignore');
 
   // The counter on the protection page is the size of the whole conversation,

@@ -20,7 +20,7 @@ function fixture(files) {
 
 test('a rule the user wrote leaves the raw score alone but lifts the effective one', () => {
   const root = fixture({
-    'dist/bundle.js': 'x'.repeat(4000),
+    'dist/bundle.min.js': 'x'.repeat(4000),
     'src/app.js': 'y'.repeat(400)
   });
 
@@ -36,7 +36,7 @@ test('a rule the user wrote leaves the raw score alone but lifts the effective o
 });
 
 test('without rules or a strength the effective score equals the raw score', () => {
-  const root = fixture({ 'dist/bundle.js': 'x'.repeat(4000), 'src/app.js': 'ok' });
+  const root = fixture({ 'dist/bundle.min.js': 'x'.repeat(4000), 'src/app.js': 'ok' });
   const report = scanRepository(root);
   assert.equal(report.effectiveScore, report.healthScore);
   assert.equal(report.blockedBytes, 0);
@@ -45,7 +45,7 @@ test('without rules or a strength the effective score equals the raw score', () 
 
 test('the strength decides how much is already handled', () => {
   const root = fixture({
-    'dist/bundle.js': 'x'.repeat(4000),
+    'dist/bundle.min.js': 'x'.repeat(4000),
     'package-lock.json': 'l'.repeat(3000),
     'logs/dev.log': 'g'.repeat(2000),
     'src/app.js': 'y'.repeat(400)
@@ -71,5 +71,7 @@ test('a stronger limit also stops files the classifier would only call large', (
 
   assert.equal(light.blockedBytes, 0, '1.5 MB is under the light limit');
   assert.equal(balanced.blockedBytes > 0, true, 'and over the balanced one');
-  assert.equal(balanced.effectiveScore > light.effectiveScore, true);
+  // Since 0.9.0 size is not scored: the big file is held back at Balanced and
+  // that keeps 1.5 MB from the model, but it costs no points at either strength.
+  assert.equal(balanced.effectiveScore, light.effectiveScore);
 });

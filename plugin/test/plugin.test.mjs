@@ -116,20 +116,20 @@ test('formatNotice summarises the report for the model', () => {
 
 test('decideRead blocks generated output, lockfiles and logs', () => {
   const cwd = makeRepo({
-    'dist/app.js': 'x'.repeat(2048),
+    'dist/app.min.js': 'x'.repeat(2048),
     'package-lock.json': 'x'.repeat(512),
     'logs/dev.log': 'x'.repeat(256),
     'src/index.js': 'const a = 1;\n',
     '.env.example': 'PORT=3000\n'
   });
 
-  const blocked = ['dist/app.js', 'package-lock.json', 'logs/dev.log'].map((filePath) =>
+  const blocked = ['dist/app.min.js', 'package-lock.json', 'logs/dev.log'].map((filePath) =>
     decideRead({ root: cwd, filePath })
   );
 
   assert.deepEqual(
     blocked.map((decision) => decision.block && decision.relativePath),
-    ['dist/app.js', 'package-lock.json', 'logs/dev.log']
+    ['dist/app.min.js', 'package-lock.json', 'logs/dev.log']
   );
   assert.equal(blocked[0].reason, 'generated build output');
   assert.ok(blocked[0].tokens.min > 0);
@@ -145,30 +145,30 @@ test('decideRead blocks generated output, lockfiles and logs', () => {
 
 test('the guard denies a read and records it', () => {
   resetSkipLog();
-  const cwd = makeRepo({ 'dist/app.js': 'x'.repeat(4096), 'src/index.js': 'ok\n' });
+  const cwd = makeRepo({ 'dist/app.min.js': 'x'.repeat(4096), 'src/index.js': 'ok\n' });
   const emit = harness();
   assert.equal(emit.guards.length, 1);
 
   const [guard] = emit.guards;
-  const reason = guard(readCall({ cwd, filePath: 'dist/app.js' }));
+  const reason = guard(readCall({ cwd, filePath: 'dist/app.min.js' }));
 
-  assert.match(reason, /Skipped dist\/app\.js/);
+  assert.match(reason, /Skipped dist\/app\.min\.js/);
   assert.match(reason, /generated build output/);
   assert.match(reason, /tokens/);
   assert.equal(guard(readCall({ cwd, filePath: 'src/index.js' })), undefined);
-  assert.deepEqual(getSkippedReads(cwd).map((item) => item.path), ['dist/app.js']);
+  assert.deepEqual(getSkippedReads(cwd).map((item) => item.path), ['dist/app.min.js']);
 });
 
 test('the guard ignores other tools and honours readPolicy off', () => {
-  const cwd = makeRepo({ 'dist/app.js': 'x'.repeat(4096) });
+  const cwd = makeRepo({ 'dist/app.min.js': 'x'.repeat(4096) });
 
   const emit = harness();
   const [guard] = emit.guards;
-  assert.equal(guard({ name: 'bash', arguments: { command: 'cat dist/app.js' }, agent: { session: { meta: { cwd } } } }), undefined);
+  assert.equal(guard({ name: 'bash', arguments: { command: 'cat dist/app.min.js' }, agent: { session: { meta: { cwd } } } }), undefined);
   assert.equal(guard({ name: 'read', arguments: {}, agent: { session: { meta: { cwd } } } }), undefined);
 
   const off = harness({ readPolicy: 'off' });
-  assert.equal(off.guards[0](readCall({ cwd, filePath: 'dist/app.js' })), undefined);
+  assert.equal(off.guards[0](readCall({ cwd, filePath: 'dist/app.min.js' })), undefined);
 });
 
 test('formatDenial states the size, reason and token range', () => {

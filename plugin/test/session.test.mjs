@@ -76,7 +76,7 @@ test('the overview scans every known folder and remembers the answer', async () 
   const root = home();
   const noisy = fs.mkdtempSync(path.join(os.tmpdir(), 'aiignore-noise-'));
   fs.mkdirSync(path.join(noisy, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(noisy, 'dist', 'bundle.js'), 'x'.repeat(200000));
+  fs.writeFileSync(path.join(noisy, 'dist', 'bundle.min.js'), 'x'.repeat(200000));
   const clean = fs.mkdtempSync(path.join(os.tmpdir(), 'aiignore-clean-'));
   fs.writeFileSync(path.join(clean, 'index.js'), 'export const a = 1;\n');
   workspaceStore(root, [

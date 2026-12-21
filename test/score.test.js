@@ -6,51 +6,43 @@ const { contextScore, DIMENSIONS, isBinaryPath } = require('../lib/score');
 
 const lostOf = (report, id) => report.breakdown.find((item) => item.id === id).lost;
 
-test('the five dimensions add up to the loss and never exceed their weights', () => {
+test('the three terms add up to the loss and never exceed their caps', () => {
   const report = contextScore({
     files: 4000,
     bytes: 100 * 1024 * 1024,
     largestBytes: 90 * 1024 * 1024,
     binaryBytes: 90 * 1024 * 1024,
-    noise: [{ bytes: 50 * 1024 * 1024, reason: 'large file' }]
+    noise: [{ bytes: 50 * 1024 * 1024, reason: 'lockfile' }],
+    actionableRules: ['a', 'b', 'c', 'd']
   });
 
   assert.deepEqual(report.breakdown.map((item) => item.id), DIMENSIONS.map((item) => item.id));
   for (const item of report.breakdown) {
-    assert.ok(item.lost <= item.weight, `${item.id} never costs more than its weight`);
+    assert.ok(item.lost <= item.weight, `${item.id} never costs more than its cap`);
   }
   const sum = report.breakdown.reduce((total, item) => total + item.lost, 0);
   assert.equal(report.lost, Math.round(sum * 10) / 10);
   assert.equal(report.score, Math.max(0, Math.round(100 - report.lost)));
+  // 5 per rule, capped at 15: the fourth rule costs nothing more.
+  assert.equal(lostOf(report, 'actionable'), 15);
 });
 
-test('an empty or tiny folder scores 100 however lopsided it is', () => {
+test('size costs nothing: bytes and file count are reported, not scored', () => {
   assert.equal(contextScore({}).score, 100);
-  // One file is always 100% of a one-file folder; that is not "dominating".
-  const tiny = contextScore({ files: 1, bytes: 500, largestBytes: 500, binaryBytes: 500 });
-  assert.equal(tiny.score, 100);
-  assert.equal(lostOf(tiny, 'concentration'), 0);
-  assert.equal(lostOf(tiny, 'binary'), 0);
+  const small = contextScore({ files: 1, bytes: 500, largestBytes: 500, binaryBytes: 0, noise: [] });
+  const huge = contextScore({ files: 120000, bytes: 4 * 1024 ** 3, largestBytes: 3 * 1024 ** 3, binaryBytes: 0, noise: [] });
+  assert.equal(small.score, 100);
+  assert.equal(huge.score, 100, 'one file owning three quarters of the bytes is not a deduction');
+  assert.deepEqual(DIMENSIONS.map((item) => item.id).join(), 'noise,binary,actionable');
+  assert.deepEqual(huge.size, { files: 120000, bytes: 4 * 1024 ** 3, largestBytes: 3 * 1024 ** 3, largestPercent: 75 });
 });
 
-test('volume and sprawl cost more as the folder grows, on a log and linear ramp', () => {
-  const quarter = contextScore({ files: 100, bytes: 256 * 1024, largestBytes: 1024 });
-  const ceiling = contextScore({ files: 100, bytes: 4 * 1024 * 1024, largestBytes: 1024 });
-  assert.equal(lostOf(quarter, 'volume'), 0);
-  assert.equal(lostOf(ceiling, 'volume'), 25, 'at the ceiling the volume dimension is a full loss');
-
-  const few = contextScore({ files: 300, bytes: 1024, largestBytes: 100 });
-  const many = contextScore({ files: 3000, bytes: 1024, largestBytes: 100 });
-  assert.equal(lostOf(few, 'sprawl'), 0);
-  assert.equal(lostOf(many, 'sprawl'), 15);
-});
-
-test('a folder that is mostly one big binary cannot hide behind a clean noise ratio', () => {
-  const clean = contextScore({ files: 40, bytes: 8 * 1024 * 1024, largestBytes: 64 * 1024 });
-  const dominated = contextScore({ files: 40, bytes: 8 * 1024 * 1024, largestBytes: 7 * 1024 * 1024, binaryBytes: 7 * 1024 * 1024 });
-  assert.ok(dominated.score < clean.score - 20, `${dominated.score} should sit well below ${clean.score}`);
-  assert.equal(lostOf(dominated, 'concentration'), 20);
-  assert.equal(lostOf(dominated, 'binary'), 10);
+test('a folder that is mostly binaries loses the binary term', () => {
+  const clean = contextScore({ files: 40, bytes: 8 * 1024 * 1024, largestBytes: 64 * 1024, binaryBytes: 0, noise: [] });
+  const dominated = contextScore({ files: 40, bytes: 8 * 1024 * 1024, largestBytes: 64 * 1024, binaryBytes: 7 * 1024 * 1024, noise: [] });
+  assert.equal(clean.score, 100);
+  assert.equal(dominated.score, 80);
+  assert.equal(lostOf(dominated, 'binary'), 20);
 });
 
 test('isBinaryPath knows the difference between a photo and a script', () => {

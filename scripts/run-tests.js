@@ -1,18 +1,22 @@
 'use strict';
 
-// Root test entry point.
+// Root test entry point: the library's tests, then the Harness plugin's.
 //
 // `node --test` with no arguments also discovers plugin/test/, which needs the
 // plugin's own dependency install (a different package with its own lockfile).
 // Passing `test/` as a directory argument is not portable either: Node 24
-// treats it as a file. So list the root test files explicitly, and let the
-// plugin job run its own suite.
+// treats it as a file. So the root test files are listed explicitly, and the
+// plugin suite is started separately below — in the root test command, since
+// 0.9.0: the plugin calls the classifier, and its suite is what proves the
+// two still agree.
 
 const { spawnSync } = require('child_process');
-const { readdirSync } = require('fs');
+const fs = require('fs');
 const path = require('path');
+const { readdirSync } = require('fs');
 
-const testDir = path.join(__dirname, '..', 'test');
+const repoRoot = path.join(__dirname, '..');
+const testDir = path.join(repoRoot, 'test');
 const files = readdirSync(testDir)
   .filter((name) => name.endsWith('.test.js'))
   .sort()
@@ -23,5 +27,36 @@ if (files.length === 0) {
   process.exit(1);
 }
 
-const result = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
-process.exit(result.status === null ? 1 : result.status);
+const exitOf = (result) => (result.status === null ? 1 : result.status);
+const library = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
+
+// ---------------------------------------------------------------------------
+// The plugin suite.
+// ---------------------------------------------------------------------------
+
+const pluginRoot = path.join(repoRoot, 'plugin');
+
+// The plugin must import this checkout, not whatever `ai-context-doctor` its
+// own lockfile pins (that is the last published library, which would make the
+// suite test the wrong code). The lockfile's copy is replaced by a link to the
+// repository root, the way `npm link` would.
+function linkLibraryIntoPlugin() {
+  const link = path.join(pluginRoot, 'node_modules', 'ai-context-doctor');
+  fs.rmSync(link, { recursive: true, force: true });
+  fs.symlinkSync(repoRoot, link, process.platform === 'win32' ? 'junction' : 'dir');
+}
+
+function runPluginSuite() {
+  if (!fs.existsSync(path.join(pluginRoot, 'node_modules'))) {
+    // The plugin is its own package: jsdom and React come from its lockfile.
+    const install = spawnSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: pluginRoot, stdio: 'inherit', shell: process.platform === 'win32' });
+    if (install.status !== 0) return install.status === null ? 1 : install.status;
+  }
+  linkLibraryIntoPlugin();
+  return exitOf(spawnSync(process.execPath, ['--test'], { cwd: pluginRoot, stdio: 'inherit' }));
+}
+
+console.log(library.status === 0 ? '\nLibrary tests passed; running the plugin suite.\n' : '\nLibrary tests failed; running the plugin suite anyway.\n');
+const plugin = runPluginSuite();
+console.log(`\nExit codes — library: ${exitOf(library)}, plugin: ${plugin}`);
+process.exit(exitOf(library) !== 0 ? exitOf(library) : plugin);

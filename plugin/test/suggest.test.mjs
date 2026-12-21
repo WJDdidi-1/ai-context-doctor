@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 // The suggestion path exists because a rule like `dist/` retires forty files
-// while `dist/bundle.js` retires one and leaves the next build to be added too.
+// while `dist/bundle.min.js` retires one and leaves the next build to be added too.
 // These tests pin the two halves of that: what gets suggested, and what the
 // write route refuses to write.
 process.env.DSH_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'aiignore-home-'));
@@ -19,7 +19,7 @@ const CLIENT = fs.readFileSync(path.join(import.meta.dirname, '..', 'client.js')
 function workspace() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aiignore-suggest-'));
   fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'dist', 'bundle.js'), 'x'.repeat(4000));
+  fs.writeFileSync(path.join(root, 'dist', 'bundle.min.js'), 'x'.repeat(4000));
   fs.writeFileSync(path.join(root, 'package-lock.json'), '{}');
   fs.mkdirSync(path.join(root, 'src'), { recursive: true });
   fs.writeFileSync(path.join(root, 'src', 'app.js'), 'export const a = 1;\n');
@@ -127,7 +127,7 @@ test('the ignore route accepts a wider rule but only when it covers that file', 
   const routes = await routesFor(root);
   const ignore = routes.get('/aiignore/ignore');
 
-  const wide = await post(ignore, { path: path.join(root, 'dist', 'bundle.js'), rule: 'dist/' });
+  const wide = await post(ignore, { path: path.join(root, 'dist', 'bundle.min.js'), rule: 'dist/' });
   assert.equal(wide.rule, 'dist/');
   assert.match(fs.readFileSync(path.join(root, '.aiignore'), 'utf8'), /^dist\/$/m);
 

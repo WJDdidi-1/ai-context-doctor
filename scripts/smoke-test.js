@@ -82,7 +82,8 @@ fs.writeFileSync(largeFile, Buffer.alloc((1024 * 1024) + 1));
 const largeFileScan = run([fixtureDir]);
 assert(largeFileScan.status === 0, 'large file fixture scan should exit with 0');
 assertIncludes(largeFileScan, 'export.json', 'large file fixture output');
-assertIncludes(largeFileScan, 'large file', 'large file fixture output');
+// Since 0.9.0 a large file is not noise: it is listed as held back by the size limit.
+assertIncludes(largeFileScan, 'file > 1.00 MB', 'large file fixture output');
 
 // Review rules: credential-style names must be flagged; templates and
 // unrelated names containing "env"/"key" must not be flagged as secrets.

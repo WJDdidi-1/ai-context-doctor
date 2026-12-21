@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const packageInfo = require('../package.json');
-const { scanRepository, explainPath, formatBytes, statusFor, writeAiignore, parseRules, readPolicy, levelFor } = require('../lib');
+const { scanRepository, explainPath, formatBytes, writeAiignore, parseRules, readPolicy, levelFor } = require('../lib');
 
 const args = process.argv.slice(2);
 const KNOWN_FLAGS = ['--json', '--write', '--dry-run', '--help', '--version', '--explain'];
@@ -13,7 +13,10 @@ const KNOWN_FLAGS = ['--json', '--write', '--dry-run', '--help', '--version', '-
 // payload, errors included, so a consumer can pin the shape it parses. Bump it
 // only for a breaking change (a field renamed, removed, retyped, or redefined);
 // additive fields keep the same version. See README "JSON output".
-const SCHEMA_VERSION = 1;
+//
+// 2 (0.9.0): `healthScore` is redefined (size is no longer scored) and is
+// `null` for an empty directory; `scoreBreakdown[].id` is `noise` or `binary`.
+const SCHEMA_VERSION = 2;
 
 const unknownFlag = args.find((arg) => arg.startsWith('--') && !KNOWN_FLAGS.includes(arg));
 
@@ -131,7 +134,7 @@ function assertReadableDirectory(dir) {
 
 function printScoreBreakdown(breakdown) {
   for (const item of breakdown) {
-    const lost = `${item.lost}`.padStart(5);
+    const lost = (item.lost === 0 ? '0' : `-${item.lost}`).padStart(5);
     console.log(`  ${item.label.padEnd(22)} -${lost} / ${item.weight}`);
   }
 }
@@ -270,17 +273,36 @@ if (jsonOutput) {
 }
 
 const { repo, scannedFiles, scannedBytes, healthScore, noisePercent, usefulPercent } = report;
+const strength = levelFor(level);
 
 console.log('AI Context Doctor');
 console.log('');
 console.log(`Repo: ${repo}`);
 console.log(`Scanned: ${scannedFiles} files, ${formatBytes(scannedBytes)}`);
 console.log('');
+
+if (healthScore === null) {
+  // An empty folder has no score. Calling it a clean 100 promised a health
+  // check that never happened.
+  console.log('Nothing to scan: this directory holds no files, so there is no score.');
+  console.log('');
+  console.log('Next step:');
+  console.log('Run this in the repository your coding agent will read.');
+  process.exit(0);
+}
+
+// Since 0.9.0 size is printed here and costs nothing: on real repositories
+// most lost points went to volume and file count, which no rule can change.
+console.log(`Size: ${formatBytes(scannedBytes)} in ${scannedFiles} files · not scored: an agent reads a subset.`);
+console.log('');
 console.log(`AI Context Health: ${healthScore}/100`);
-console.log(`Status: ${statusFor(healthScore)}`);
+console.log("  Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.");
+console.log(`Status: ${report.status}`);
+console.log('Where the points go:');
+printScoreBreakdown(report.scoreBreakdown);
 console.log('');
 console.log(`What reaches the model: ${report.effectiveScore}/100`);
-console.log(`  strength ${levelFor(level).level} (${levelFor(level).label}) · ${formatBytes(report.allowedBytes)} of ${formatBytes(scannedBytes)} let through`);
+console.log(`  the current strength plus .aiignore rules · strength ${strength.level} (${strength.label}) · ${formatBytes(report.allowedBytes)} of ${formatBytes(scannedBytes)} let through`);
 if (report.blockedDetails.length > 0) {
   console.log('');
   console.log('Blocked from the model:');
@@ -297,9 +319,16 @@ if (report.blockedDetails.length > 0) {
     console.log(`  ... and ${report.blockedDetails.length - 5} more (see --json).`);
   }
 }
-console.log('');
-console.log('Where the points go:');
-printScoreBreakdown(report.scoreBreakdown);
+if (report.largeFiles.files > 0) {
+  // Large is not useless: a big hand-written file is not noise and costs no
+  // points. Whether it reaches the model is the strength's size limit at work.
+  console.log('');
+  console.log(`Large files over 1 MB: ${report.largeFiles.files} (${formatBytes(report.largeFiles.bytes)}) · not noise, not scored`);
+}
+if (report.unknownOutput.files > 0) {
+  console.log('');
+  console.log(`Unsure: ${report.unknownOutput.files} files (${formatBytes(report.unknownOutput.bytes)}) are in a build/, dist/ or coverage/ directory with no evidence either way · not scored`);
+}
 console.log('');
 console.log('Context noise estimate:');
 console.log(`${noisePercent}% likely noise`);
@@ -324,13 +353,18 @@ if (report.suggestedAiignore.length === 0) {
   for (const suggestion of report.suggestedAiignore) {
     console.log(suggestion);
   }
-  if (report.suggestedRulesChangeTheScore !== true) {
-    // Saying "here are the rules" without saying "they change nothing at this
-    // strength" invites people to write a file and wonder why the number did
-    // not move.
-    console.log('');
+  // The number is the change in what reaches the model at the current strength
+  // (0.8.0 semantics). Saying "here are the rules" without saying what they
+  // change invites people to write a file and wonder why nothing moved.
+  console.log('');
+  if (report.suggestedRulesChangeTheScore === true) {
+    const count = report.suggestedAiignore.length;
     console.log(
-      `At strength ${levelFor(level).level} the strength already blocks these, so they change nothing that reaches the model. They bite at a lower strength.`
+      `${count} rule${count === 1 ? '' : 's'} would change what reaches the model by ${report.suggestedRulesPoints >= 0 ? '+' : ''}${report.suggestedRulesPoints} points at strength ${strength.level}.`
+    );
+  } else {
+    console.log(
+      `At strength ${strength.level} the strength already blocks these files: writing them changes nothing that reaches the model.`
     );
   }
 }
@@ -354,7 +388,7 @@ if (writeResult) {
   }
   if (writeResult.added.length > 0 && report.suggestedRulesChangeTheScore !== true) {
     console.log(
-      `They do not change the score at strength ${levelFor(level).level}: the strength already blocks those files.`
+      `They do not change the score at strength ${strength.level}: the strength already blocks those files.`
     );
   }
 }
