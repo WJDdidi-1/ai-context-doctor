@@ -246,6 +246,8 @@ test('defect 3: --write never writes a rule that blocks a file the scan itself l
     after.blockedDetails.filter((item) => item.blockedBy === 'rule').map((item) => item.path).sort(),
     held(before)
   );
+  // 0.8.0 wrote `dist/`, which also covers the Go source in src/cmd/dist/.
+  assert.equal(matchesAiignore(parseRules(written), 'src/cmd/dist/build.go'), undefined, written);
 });
 
 test('defect 3: when a directory of the same name holds source, the suggestion names the output directory', { skip: noGit }, (t) => {
