@@ -22,6 +22,8 @@ export interface ScanOptions {
   maxBytes?: number;
   rules?: Iterable<string> | null;
   level?: number | null;
+  /** How long one git call may take, in milliseconds (default 30000). */
+  gitTimeoutMs?: number;
 }
 
 export interface ScanLevelsOptions extends ScanOptions {
@@ -273,6 +275,9 @@ export function classifyPath(
   evidence?: object | null
 ): Classification;
 
+/** The evidence the scan would collect for one path: `{ dir, git, generated, binary }`, or `null` outside a build directory. */
+export function evidenceForPath(root: string, relativePath: string, size?: number): object | null;
+
 export function explainPath(
   root: string,
   targetPath?: string | null,
@@ -284,6 +289,20 @@ export function estimateTokens(bytes: number): TokenEstimate;
 export function isSecretLikeFile(basename: string): boolean;
 
 export function isTemplateFile(basename: string): boolean;
+
+export function isDeploymentScript(basename: string): boolean;
+
+export function isDocumentationPath(relativePath: string): boolean;
+
+/** Languages an interpreter runs straight from the file; a deployment name with one of these is a deployment script. */
+export const SCRIPT_EXTENSIONS: Set<string>;
+
+/** Whether a file is hand-written code by its extension, for the name heuristics. */
+export function isHandWrittenCode(basename: string): boolean;
+
+export const HAND_WRITTEN_EXTENSIONS: Set<string>;
+
+export const DOCUMENTATION_EXTENSIONS: Set<string>;
 
 export function formatBytes(bytes: number): string;
 
