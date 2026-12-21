@@ -15,6 +15,8 @@ npx ai-context-doctor
 
 不用安装、不用登录、不需要 API key、不上传任何东西。它只看文件名、大小，以及你的忽略/策略文件。
 
+**它不是什么。** 它不测量 agent 实际读了什么，也不声称能省多少 token：它给出的每个分数都是基于文件名和大小的静态扫描估计值，agent 实际读进什么取决于 agent 本身。它不是密钥扫描器，CLI 本身也不拦截任何读取——它只报告和建议，只有 `--write` 会改文件。
+
 ## 跑起来是什么样
 
 下面是本仓库干净 checkout 里运行 `node bin/ai-context-doctor.js ./demo-ai-context-noise-repo` 的真实输出：
@@ -73,6 +75,55 @@ Run this before asking your coding agent to inspect a larger repo.
 ```
 
 输出正文目前是英文，命令行参数也一样；本文件解释每一行是什么意思。
+
+## 在真实仓库上
+
+2026-12-21 在 [`vuejs/core`](https://github.com/vuejs/core)（`f6d7e14`）的浅克隆上运行 `npx ai-context-doctor@0.8.0 ./vuejs-core` 的真实输出，中间几段略去：
+
+```text
+AI Context Doctor
+
+Repo: vuejs-core
+Scanned: 705 files, 6.58 MB
+
+AI Context Health: 71/100
+Status: Some context noise found
+
+What reaches the model: 71/100
+  strength 3 (Balanced) · 6.39 MB of 6.58 MB let through
+
+Blocked from the model:
+- pnpm-lock.yaml              192.8 KB   lockfile · category rule at strength 3 (Balanced)
+…
+Suggested .aiignore:
+pnpm-lock.yaml
+
+At strength 3 the strength already blocks these, so they change nothing that reaches the model. They bite at a lower strength.
+```
+
+同一条命令还跑了 40 个知名公开仓库（TypeScript/JavaScript、Python、Go、Rust、Java、C）。80 次扫描没有一次失败，单次耗时 0.78 秒到 4.25 秒，中位数 0.95 秒（含 `npx` 启动）。
+
+| 40 个公开仓库 | 最低 | 中位数 | 最高 |
+| --- | --- | --- | --- |
+| `AI Context Health` | 36 | 58.5 | 88 |
+| `What reaches the model`（默认强度，无 `.aiignore`） | 50 | 60 | 88 |
+| `Context noise estimate`（占扫描字节的比例） | 0 % | 5.5 % | 49 % |
+
+健康分数请当作体积估计来读，不是对代码的评价：在这 40 个仓库里，扣掉的分数有 58.0 % 来自总体积、24.3 % 来自文件数，来自噪音的只有 7.9 %。
+
+`--write` 会把建议的规则写进 `.aiignore`。在其中 5 个仓库上，对比工具写入这个文件之前和之后（`What reaches the model`；静态扫描估计值，不是 agent 实际读到的东西）：
+
+| 仓库 | 默认强度：之前 → 之后 | 强度 `Off`（只靠规则）：之前 → 之后 | `Off` 下放行的 KB：之前 → 之后 |
+| --- | --- | --- | --- |
+| `facebook/react` | 59 → 59 | 53 → 57 | 40,172 → 33,619 |
+| `vercel/next.js` | 57 → 57 | 50 → 51 | 162,082 → 152,526 |
+| `spring-projects/spring-boot` | 60 → 60 | 58 → 60 | 35,142 → 33,444 |
+| `golang/go` | 59 → 59 | 54 → 54 | 137,894 → 137,210 |
+| `psf/requests` | 63 → 63 | 36 → 36 | 4,347 → 4,332 |
+
+在默认强度下规则不改变任何东西，上面输出的最后一行就是这么说的：强度本身已经把那些文件挡住了。规则起作用的地方是强度 `Off`，那时 `.aiignore` 是唯一的过滤器，即便如此分数也最多只变了 4 分。提交这个文件之前有一件事要检查：名为 `build/`、`dist/` 或 `coverage/` 的目录会被当作生成产物，哪怕里面是手写源码。
+
+方法、全部 40 行数据，以及过程中遇到的摩擦点和误判，见[公开仓库研究](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-21-public-repo-study.md)（英文）。
 
 ## 这份报告怎么读
 

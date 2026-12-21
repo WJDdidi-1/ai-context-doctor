@@ -15,6 +15,8 @@ npx ai-context-doctor
 
 No install, no login, no API key, nothing uploaded. It only reads file names, sizes, and your ignore/policy files.
 
+**What this is not.** It does not measure what an agent actually reads, and it does not claim a token saving: every score it prints is an estimate from a static scan of file names and sizes, and what an agent really pulls in depends on the agent. It is not a secret scanner, and the CLI blocks nothing by itself — it reports and suggests, and only `--write` changes a file.
+
 ## What it looks like
 
 Real output of `node bin/ai-context-doctor.js ./demo-ai-context-noise-repo`, run from a clean checkout of this repository:
@@ -71,6 +73,55 @@ At strength 3 the strength already blocks these, so they change nothing that rea
 Next step:
 Run this before asking your coding agent to inspect a larger repo.
 ```
+
+## On real repositories
+
+Real output of `npx ai-context-doctor@0.8.0 ./vuejs-core` on a shallow clone of [`vuejs/core`](https://github.com/vuejs/core) at `f6d7e14` (2026-12-21), with the sections in between cut:
+
+```text
+AI Context Doctor
+
+Repo: vuejs-core
+Scanned: 705 files, 6.58 MB
+
+AI Context Health: 71/100
+Status: Some context noise found
+
+What reaches the model: 71/100
+  strength 3 (Balanced) · 6.39 MB of 6.58 MB let through
+
+Blocked from the model:
+- pnpm-lock.yaml              192.8 KB   lockfile · category rule at strength 3 (Balanced)
+…
+Suggested .aiignore:
+pnpm-lock.yaml
+
+At strength 3 the strength already blocks these, so they change nothing that reaches the model. They bite at a lower strength.
+```
+
+The same command ran on 40 well-known public repositories (TypeScript/JavaScript, Python, Go, Rust, Java, C). None of the 80 scans failed, and a run took 0.78 s to 4.25 s, median 0.95 s, `npx` start-up included.
+
+| Over 40 public repositories | Min | Median | Max |
+| --- | --- | --- | --- |
+| `AI Context Health` | 36 | 58.5 | 88 |
+| `What reaches the model` (default strength, no `.aiignore`) | 50 | 60 | 88 |
+| `Context noise estimate` (share of scanned bytes) | 0 % | 5.5 % | 49 % |
+
+Read the health score as a size estimate, not as a verdict on the code: across the 40 repositories, 58.0 % of the lost points came from sheer volume and 24.3 % from file count, and 7.9 % from noise.
+
+`--write` adds the suggested rules to `.aiignore`. On five of the repositories, before and after the tool wrote that file (`What reaches the model`; a static-scan estimate, not what an agent actually reads):
+
+| Repository | Default strength: before → after | Strength `Off` (rules only): before → after | KB let through at `Off`: before → after |
+| --- | --- | --- | --- |
+| `facebook/react` | 59 → 59 | 53 → 57 | 40,172 → 33,619 |
+| `vercel/next.js` | 57 → 57 | 50 → 51 | 162,082 → 152,526 |
+| `spring-projects/spring-boot` | 60 → 60 | 58 → 60 | 35,142 → 33,444 |
+| `golang/go` | 59 → 59 | 54 → 54 | 137,894 → 137,210 |
+| `psf/requests` | 63 → 63 | 36 → 36 | 4,347 → 4,332 |
+
+At the default strength the rules change nothing, as the last line of the output above says: the strength already holds those files back. They do their work at strength `Off`, where `.aiignore` is the only filter, and even there they moved the score by at most 4 points. One thing to check before committing the file: a directory called `build/`, `dist/` or `coverage/` is treated as generated output even when it holds hand-written source.
+
+Method, all 40 rows, the friction points and the mis-categorisations found on the way are in [the public repository study](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-21-public-repo-study.md).
 
 ## How to read it
 
