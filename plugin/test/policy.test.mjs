@@ -36,17 +36,17 @@ test('the policy round-trips and ignores a value it does not know', () => {
 
 test('the strength decides what the guard stops', () => {
   const cwd = makeRepo({
-    'dist/bundle.js': 'x'.repeat(1000),
+    'dist/bundle.min.js': 'x'.repeat(1000),
     'src/big.js': 'y'.repeat(200 * 1024),
     'src/small.js': 'z'.repeat(100)
   });
   const root = cwd;
 
   // Off: only .aiignore rules apply.
-  assert.equal(decideRead({ root, filePath: 'dist/bundle.js', level: 1 }).block, false);
+  assert.equal(decideRead({ root, filePath: 'dist/bundle.min.js', level: 1 }).block, false);
 
   // Balanced: build output is stopped, a 200 KB source file is not.
-  assert.equal(decideRead({ root, filePath: 'dist/bundle.js', level: 3 }).block, true);
+  assert.equal(decideRead({ root, filePath: 'dist/bundle.min.js', level: 3 }).block, true);
   assert.equal(decideRead({ root, filePath: 'src/big.js', level: 3 }).block, false);
 
   // Strict: the 200 KB file now exceeds the 64 KB limit.
@@ -86,7 +86,7 @@ test('optimize writes the rules, and undo puts the file back byte for byte', () 
 });
 
 test('undo removes a file the optimize created', () => {
-  const cwd = makeRepo({ 'dist/bundle.js': 'x'.repeat(500) });
+  const cwd = makeRepo({ 'dist/bundle.min.js': 'x'.repeat(500) });
   const report = scanRepository(cwd);
   optimizeWorkspace(cwd, report);
   assert.equal(fs.existsSync(path.join(cwd, '.aiignore')), true);

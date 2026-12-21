@@ -10,7 +10,7 @@ import { createWorkspaceState, recordSkip, recordRead } from '../report.js';
 function workspace() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aiignore-tree-'));
   fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'dist', 'bundle.js'), 'x'.repeat(4000));
+  fs.writeFileSync(path.join(root, 'dist', 'bundle.min.js'), 'x'.repeat(4000));
   fs.mkdirSync(path.join(root, 'src'), { recursive: true });
   fs.writeFileSync(path.join(root, 'src', 'app.js'), 'export const a = 1;\n');
   fs.writeFileSync(path.join(root, 'package-lock.json'), '{}');
@@ -56,7 +56,7 @@ test('folders come first, then files by size, each with the scanner verdict', ()
 test('the tree reflects what the guard already did in this session', () => {
   const root = workspace();
   const state = createWorkspaceState();
-  recordSkip(state, { relativePath: 'dist/bundle.js', bytes: 4000, reason: 'generated build output' });
+  recordSkip(state, { relativePath: 'dist/bundle.min.js', bytes: 4000, reason: 'generated build output' });
   recordRead(state, { relativePath: 'src/app.js', bytes: 21, verdict: 'useful' });
 
   const dist = listDirectory({ root, dir: 'dist', state }).entries[0];

@@ -360,7 +360,7 @@ calls on the same files the notice names:
 
 | refused | why |
 | --- | --- |
-| `dist/`, `build/`, `coverage/`, `.next/`, `.turbo/` | generated output; the source is what matters |
+| `dist/`, `build/`, `coverage/`, `.next/`, `.turbo/` | generated output, with evidence: an emitted file name (`.min.js`, `.d.ts`, `.class`) or git reporting the file ignored; hand-written source there is never noise, and without evidence the file is unsure and left alone |
 | `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` | thousands of lines of resolved versions |
 | `*.log` | local run output, usually stale |
 | files over 1 MiB | a single read can consume the whole budget |

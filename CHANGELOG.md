@@ -43,6 +43,15 @@ Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.
   Code that is not a script (`src/deployment.go`, `lib/deployer.ts`,
   `deploy.js`) is never one, whatever it is called, and neither is anything
   under a documentation directory or with a documentation extension.
+- **The Harness plugin classifies with the scan's evidence.** `dsh-aiignore`
+  called the classifier with a bare path, so after the change above an ignored
+  `dist/app.js` was no longer stopped by the guard, and the plugin's own test
+  suite was not run. It now passes the same evidence the scan collects (new
+  export `evidenceForPath`), and `npm test` runs the plugin suite as well. In
+  the file tree a folder row is noise only when every file below it is output;
+  a folder that holds an unsure or hand-written file is a plain folder. The
+  plugin reads the same git facts as the CLI (`git ls-files`,
+  `git check-ignore`; nothing is written, no file contents are read).
 - **15 more lockfile names** (`Cargo.lock`, `go.sum`, `Gemfile.lock`,
   `Pipfile.lock`, `poetry.lock`, `uv.lock`, `composer.lock`, `mix.lock`,
   `Package.resolved`, `Podfile.lock`, `pubspec.lock`, `packages.lock.json`,

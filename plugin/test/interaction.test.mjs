@@ -156,7 +156,7 @@ test('writing a rule re-scores the folder instead of leaving a stale number', as
   const report = await realReport();
   const withSkipped = {
     ...report,
-    skipped: [{ path: 'dist/bundle.js', attempts: 2, bytes: 40_000, reason: 'noise' }],
+    skipped: [{ path: 'dist/bundle.min.js', attempts: 2, bytes: 40_000, reason: 'noise' }],
   };
   const stub = createFetch(routes(report, {
     '/aiignore/report': { body: withSkipped },

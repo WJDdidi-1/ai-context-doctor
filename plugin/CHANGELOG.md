@@ -1,4 +1,23 @@
-## 0.38.2
+## Unreleased
+
+- **The guard, the conversation report and the file tree classify with the
+  scan's evidence**, through the new `evidenceForPath` export of
+  `ai-context-doctor` 0.9.0. Before, the plugin called the classifier with a
+  bare path: with the 0.9.0 library a plain script under `dist/` that git
+  reports ignored was no longer noise, so the guard let it through. Now an
+  ignored `dist/app.js` is stopped as build output, a tracked one is left
+  alone, and without git metadata (or with a library older than 0.9.0) the
+  plugin gives the no-git answers: an emitted file name is noise, a plain
+  script under `dist/` is not. Git is asked only for members of `dist/`,
+  `build/`, `coverage/`, `.next/` and `.turbo/` and answers are kept for 5 s.
+- **A folder row is noise only when every file below it is output.** A folder
+  that holds an unsure or hand-written file is a plain folder and offers no
+  rule for itself.
+- **`npm test` in the repository root now runs this suite** (it was never run
+  before a release). The test fixtures name emitted files (`app.min.js`) where
+  they rely on the directory alone; `test/evidence.test.mjs` checks the plugin
+  and the CLI against the same repository.
+
 
 - **Docs only.** The README still described the Protection card as showing a
   `before → after` pair. 0.38.0 removed that pair: the card shows one number,

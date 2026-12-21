@@ -21,6 +21,7 @@ import {
 } from 'ai-context-doctor';
 import { createWorkspaceState, recordSkip, recordRead, recordWrite, allowPath, allowAnyPath, isAllowed, buildReport } from './report.js';
 import { listDirectory } from './tree.js';
+import { evidenceFor } from './evidence.js';
 
 /**
  * Values a user can override in cordis.patch.yml.
@@ -148,7 +149,14 @@ export function inspectRead({ root, filePath }) {
   }
 
   const normalized = relative.split(path.sep).join('/');
-  return { inside: true, relativePath: normalized, bytes: size, classified: classifyPath(normalized, size) };
+  // With the evidence the scan would collect, so the guard and the CLI name
+  // the same files for the same repository.
+  return {
+    inside: true,
+    relativePath: normalized,
+    bytes: size,
+    classified: classifyPath(normalized, size, evidenceFor(root, normalized, size))
+  };
 }
 
 /**
@@ -561,7 +569,8 @@ function filesFromOps(ops, cwd) {
     } catch {
       // Deleted, or outside anything we can read: size stays 0.
     }
-    const classified = relative === null ? undefined : classifyPath(relative, bytes);
+    const classified = relative === null ? undefined
+      : classifyPath(relative, bytes, evidenceFor(cwd, relative, bytes));
     const noise = classified !== undefined && classified.noise !== undefined ? classified.noise : undefined;
     rows.push({
       path: entry.path,
