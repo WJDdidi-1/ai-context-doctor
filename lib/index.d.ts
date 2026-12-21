@@ -10,7 +10,7 @@ export type LevelNumber = 1 | 2 | 3 | 4 | 5;
 
 export type LevelKey = 'off' | 'light' | 'balanced' | 'strong' | 'strict';
 
-export type DimensionId = 'noise' | 'volume' | 'concentration' | 'sprawl' | 'binary';
+export type DimensionId = 'noise' | 'binary' | 'actionable';
 
 export interface TokenEstimate {
   min: number;
@@ -71,6 +71,7 @@ export interface ContextScoreInput {
   largestBytes?: number;
   binaryBytes?: number;
   noise?: ScoreNoiseInput[];
+  actionableRules?: string[];
 }
 
 export interface Dimension {
@@ -80,6 +81,13 @@ export interface Dimension {
   hint: string;
 }
 
+export interface CategoryShare {
+  id: string;
+  label: string;
+  bytes: number;
+  share: number;
+}
+
 export interface DimensionScore {
   id: DimensionId;
   label: string;
@@ -87,14 +95,23 @@ export interface DimensionScore {
   weight: number;
   lost: number;
   points: number;
+  share: number;
   bytes: number;
-  detail: ScoreBreakdown[] | null;
+  detail: CategoryShare[] | null;
+}
+
+export interface SizeInfo {
+  files: number;
+  bytes: number;
+  largestBytes: number;
+  largestPercent: number;
 }
 
 export interface ContextScoreResult {
   score: number;
   lost: number;
   breakdown: DimensionScore[];
+  size: SizeInfo;
 }
 
 export interface Level {
@@ -151,17 +168,20 @@ export interface Report {
   repo: string;
   scannedFiles: number;
   scannedBytes: number;
-  healthScore: number;
+  /** `null` for an empty directory. Since 0.9.0 it describes the repository's own content; size is not scored. */
+  healthScore: number | null;
   status: string;
   noisePercent: number;
   usefulPercent: number;
   topNoise: TopNoiseEntry[];
   scoreBreakdown: DimensionScore[];
   scoreLost: number;
-  effectiveScore: number;
-  effectiveScoreWithoutRules: number;
+  effectiveScore: number | null;
+  effectiveScoreWithoutRules: number | null;
   rulesChangeTheScore: boolean;
   suggestedRulesChangeTheScore: boolean;
+  suggestedRulesPoints: number;
+  actionableRules: string[];
   effectiveBreakdown: DimensionScore[];
   effectiveLost: number;
   blockedBytes: number;
@@ -170,6 +190,10 @@ export interface Report {
   allowedFiles: number;
   largestBytes: number;
   binaryBytes: number;
+  size: SizeInfo;
+  largeFiles: { files: number; bytes: number };
+  unknownOutput: { files: number; bytes: number };
+  gitMetadata: boolean;
   blocked: BlockedGroup[];
   blockedDetails: BlockedDetail[];
   blockedReasons: BlockedDetail[];
@@ -201,8 +225,8 @@ export interface FoundPathExplanation {
   kind: 'noise' | 'review' | 'ordinary';
   rule: BlockDecision | null;
   scoreImpact: {
-    healthScore: number;
-    effectiveScore: number;
+    healthScore: number | null;
+    effectiveScore: number | null;
     effectiveScoreIfAllowed: number;
     points: number;
   };
@@ -243,7 +267,11 @@ export function scanLevels(
   options?: ScanLevelsOptions
 ): Array<{ level: number; report: Report }>;
 
-export function classifyPath(relativePath: string, size?: number): Classification;
+export function classifyPath(
+  relativePath: string,
+  size?: number,
+  evidence?: object | null
+): Classification;
 
 export function explainPath(
   root: string,
@@ -259,13 +287,18 @@ export function isTemplateFile(basename: string): boolean;
 
 export function formatBytes(bytes: number): string;
 
-export function statusFor(score: number): string;
+export function statusFor(
+  breakdown: Array<{ id: string; lost: number }>,
+  size?: { files?: number; bytes?: number }
+): string;
 
 export function scoreNoise(noise: ScoreNoiseInput[], totalBytes: number): ScoreNoiseResult;
 
 export function noiseCategory(reason: string): NoiseCategory;
 
 export const CATEGORY_WEIGHTS: CategoryWeight[];
+
+export const LOCKFILES: Set<string>;
 
 export const LEVELS: Level[];
 

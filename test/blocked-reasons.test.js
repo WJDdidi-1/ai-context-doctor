@@ -23,7 +23,7 @@ function fixture(files) {
 
 function twoRuleRepo() {
   return fixture({
-    'dist/bundle.js': 'x'.repeat(4000),
+    'dist/bundle.min.js': 'x'.repeat(4000),
     'logs/dev.log': 'y'.repeat(2000),
     'src/app.js': 'z'.repeat(400),
     'README.md': '# demo\n'
@@ -36,7 +36,7 @@ test('blocked files carry the matching rule, category and level', () => {
   assert.equal(report.blockedFiles, 2);
   assert.equal(report.blockedReasons.length, 2);
 
-  const bundle = report.blockedReasons.find((item) => item.path === 'dist/bundle.js');
+  const bundle = report.blockedReasons.find((item) => item.path === 'dist/bundle.min.js');
   assert.equal(bundle.rule, 'dist/');
   assert.equal(bundle.matchedRule, 'dist/');
   assert.equal(bundle.category, 'build');
@@ -57,7 +57,7 @@ test('the path-labelled blocked view keeps the right rule per file', () => {
   assert.equal(build.rule, 'dist/');
   assert.equal(build.category, 'build');
   assert.equal(build.level, 3);
-  assert.deepEqual(build.files.map((item) => item.path), ['dist/bundle.js']);
+  assert.deepEqual(build.files.map((item) => item.path), ['dist/bundle.min.js']);
 
   const log = report.blocked.find((item) => item.path === 'logs/dev.log');
   assert.equal(log.rule, '*.log');
@@ -110,7 +110,7 @@ test('--json lists the same blocked explanations as the library', () => {
   assert.deepEqual(
     report.blockedDetails.map((item) => [item.path, item.rule, item.category, item.level]),
     [
-      ['dist/bundle.js', 'dist/', 'build', 3],
+      ['dist/bundle.min.js', 'dist/', 'build', 3],
       ['logs/dev.log', '*.log', 'log', 3]
     ]
   );

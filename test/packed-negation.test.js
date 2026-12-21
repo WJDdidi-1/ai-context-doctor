@@ -135,7 +135,7 @@ test('the packed CLI keeps README.md and still blocks NOTES.md for the README ex
   const scan = runInstalledCli(installedBin, ['--json', repoDir]);
   assert.equal(scan.status, 0, `packed --json failed:\n${scan.stdout}\n${scan.stderr}`);
   const report = JSON.parse(scan.stdout);
-  assert.equal(report.schemaVersion, 1);
+  assert.equal(report.schemaVersion, 2);
 
   const blockedPaths = report.blockedDetails.map((detail) => detail.path);
   assert.equal(blockedPaths.includes('README.md'), false, 'README.md should be allowed');

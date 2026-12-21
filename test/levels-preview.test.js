@@ -59,6 +59,8 @@ test('an unreadable root gives empty previews instead of throwing', () => {
   assert.equal(previews.length, 2);
   for (const preview of previews) {
     assert.equal(preview.report.scannedFiles, 0);
-    assert.equal(preview.report.healthScore, 100);
+    // An empty folder has no score; it is not a clean 100.
+    assert.equal(preview.report.healthScore, null);
+    assert.equal(preview.report.status, 'Nothing to scan');
   }
 });

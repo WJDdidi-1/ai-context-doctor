@@ -60,7 +60,7 @@ function runJson(args) {
   return JSON.parse(execFileSync(process.execPath, [bin, ...args], { encoding: 'utf8' }));
 }
 
-test('--json success carries schemaVersion 1 and every documented field', (t) => {
+test('--json success carries schemaVersion 2 and every documented field', (t) => {
   const root = tempRepo({
     'src/index.js': 'const a = 1;\n',
     'package-lock.json': 'x'.repeat(1000),
@@ -71,7 +71,7 @@ test('--json success carries schemaVersion 1 and every documented field', (t) =>
 
   const report = runJson(['--json', root]);
 
-  assert.equal(report.schemaVersion, 1);
+  assert.equal(report.schemaVersion, 2);
   for (const field of DOCUMENTED_REPORT_FIELDS) {
     assert.ok(
       Object.hasOwn(report, field),
@@ -82,20 +82,20 @@ test('--json success carries schemaVersion 1 and every documented field', (t) =>
   assert.deepEqual(report.blockedReasons, report.blockedDetails);
 });
 
-test('--json unreadable-directory error carries schemaVersion 1', () => {
+test('--json unreadable-directory error carries schemaVersion 2', () => {
   const result = spawnSync(process.execPath, [bin, '--json', './does-not-exist-aicd-contract'], {
     encoding: 'utf8'
   });
 
   assert.equal(result.status, 1);
   const payload = JSON.parse(result.stdout);
-  assert.equal(payload.schemaVersion, 1);
+  assert.equal(payload.schemaVersion, 2);
   assert.equal(payload.error, 'not-a-readable-directory');
   assert.equal(payload.target, './does-not-exist-aicd-contract');
   assert.match(payload.message, /is not a readable directory/);
 });
 
-test('--json --explain carries schemaVersion 1 on success and on an unknown path', (t) => {
+test('--json --explain carries schemaVersion 2 on success and on an unknown path', (t) => {
   const root = tempRepo({
     'src/index.js': 'const a = 1;\n',
     'package-lock.json': 'x'.repeat(1000)
@@ -103,7 +103,7 @@ test('--json --explain carries schemaVersion 1 on success and on an unknown path
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
   const explanation = runJson(['--json', '--explain', 'package-lock.json', root]);
-  assert.equal(explanation.schemaVersion, 1);
+  assert.equal(explanation.schemaVersion, 2);
   assert.equal(explanation.found, true);
   assert.equal(explanation.path, 'package-lock.json');
 
@@ -112,17 +112,17 @@ test('--json --explain carries schemaVersion 1 on success and on an unknown path
   });
   assert.equal(missing.status, 2);
   const payload = JSON.parse(missing.stdout);
-  assert.equal(payload.schemaVersion, 1);
+  assert.equal(payload.schemaVersion, 2);
   assert.equal(payload.error, 'unknown-path');
   assert.equal(payload.path, 'nope.js');
 });
 
-test('--json --write carries schemaVersion 1 on success and on a write error', (t) => {
+test('--json --write carries schemaVersion 2 on success and on a write error', (t) => {
   const root = tempRepo({ 'package-lock.json': 'x'.repeat(1000) });
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
   const written = runJson(['--json', '--write', root]);
-  assert.equal(written.schemaVersion, 1);
+  assert.equal(written.schemaVersion, 2);
   assert.equal(written.write.written, true);
 
   // A directory named `.aiignore` is refused by the writer, so this exercises
@@ -136,7 +136,7 @@ test('--json --write carries schemaVersion 1 on success and on a write error', (
   });
   assert.equal(failed.status, 1);
   const payload = JSON.parse(failed.stdout);
-  assert.equal(payload.schemaVersion, 1);
+  assert.equal(payload.schemaVersion, 2);
   assert.equal(payload.error, 'not-a-file');
 });
 

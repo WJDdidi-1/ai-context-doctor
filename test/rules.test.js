@@ -35,11 +35,25 @@ test('formats byte counts at each unit boundary', () => {
   assert.equal(formatBytes(15.5 * 1024 * 1024), '15.5 MB');
 });
 
-test('maps health scores to plain-language status', () => {
-  assert.equal(statusFor(100), 'Looks clean for an AI coding agent');
-  assert.equal(statusFor(85), 'Looks clean for an AI coding agent');
-  assert.equal(statusFor(84), 'Some context noise found');
-  assert.equal(statusFor(60), 'Some context noise found');
-  assert.equal(statusFor(59), 'Too much noise for an AI coding agent');
-  assert.equal(statusFor(0), 'Too much noise for an AI coding agent');
+test('the status names the largest non-zero term and never says noise without noise', () => {
+  const term = (noise, binary, actionable) => [
+    { id: 'noise', lost: noise }, { id: 'binary', lost: binary }, { id: 'actionable', lost: actionable }
+  ];
+  const big = { files: 100, bytes: 1024 * 1024 };
+
+  assert.equal(statusFor(term(0, 0, 0), big), 'Looks clean for an AI coding agent');
+  assert.equal(statusFor(term(12, 4, 0), big), 'Fixable noise found');
+  // 0.8.0 said "Too much noise" here, when every point went elsewhere.
+  assert.equal(statusFor(term(0, 9, 0), big), 'Binary files dominate what reaches the model');
+  assert.equal(statusFor(term(4, 9, 0), big), 'Binary files dominate what reaches the model');
+  assert.equal(statusFor(term(0, 0, 5), big), 'Suggested rules would remove avoidable files');
+  // Never "Looks clean" while a rule counts toward the actionable term.
+  assert.notEqual(statusFor(term(0, 0, 5), big), 'Looks clean for an AI coding agent');
+});
+
+test('a repository under 64 KB or under 5 files is too little to judge', () => {
+  const clean = [{ id: 'noise', lost: 0 }, { id: 'binary', lost: 0 }, { id: 'actionable', lost: 0 }];
+  assert.equal(statusFor(clean, { files: 4, bytes: 10 * 1024 * 1024 }), 'Too little to judge');
+  assert.equal(statusFor(clean, { files: 5000, bytes: 63 * 1024 }), 'Too little to judge');
+  assert.equal(statusFor(clean, { files: 5, bytes: 64 * 1024 }), 'Looks clean for an AI coding agent');
 });

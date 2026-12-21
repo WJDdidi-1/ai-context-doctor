@@ -32,7 +32,8 @@ test('--json emits a parseable report', () => {
   assert.equal(report.repo, path.basename(root));
   assert.equal(report.scannedFiles, 2);
   assert.equal(typeof report.healthScore, 'number');
-  assert.equal(report.status, 'Some context noise found');
+  // Two files and 1 KB: too little to judge.
+  assert.equal(report.status, 'Too little to judge');
 });
 
 test('--json records the strength the score was computed at', () => {
