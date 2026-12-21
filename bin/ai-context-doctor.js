@@ -346,6 +346,12 @@ if (report.review.length === 0) {
   }
 }
 console.log('');
+// What each suggested rule does at this strength; the lines below read both.
+const effects = report.suggestionEffects.rules;
+const holdsBack = effects.filter((effect) => effect.newlyBlockedFiles > 0);
+const alreadyBlocked = effects.filter((effect) =>
+  effect.newlyBlockedFiles === 0 && effect.matchedFiles > 0 && effect.blockedByStrength === effect.matchedFiles);
+const plural = (count) => (count === 1 ? '' : 's');
 console.log('Suggested .aiignore:');
 if (report.suggestedAiignore.length === 0) {
   console.log('No suggestions yet.');
@@ -353,19 +359,40 @@ if (report.suggestedAiignore.length === 0) {
   for (const suggestion of report.suggestedAiignore) {
     console.log(suggestion);
   }
-  // The number is the change in what reaches the model at the current strength
-  // (0.8.0 semantics). Saying "here are the rules" without saying what they
-  // change invites people to write a file and wonder why nothing moved.
+  // Two different facts about a suggested rule at the current strength used
+  // to share one sentence. A rule matches files that reach the model today, so
+  // writing it holds them back, whether or not that moves the score (a key
+  // file is not scored as noise). Or every file it matches is already held
+  // back by the strength, so writing it changes nothing (0.8.0 semantics for
+  // a lockfile at Balanced). Each sentence is printed only for its own case;
+  // a rule whose files a rule already in .aiignore blocks gets neither.
+
   console.log('');
-  if (report.suggestedRulesChangeTheScore === true) {
+  if (holdsBack.length > 0 && alreadyBlocked.length === 0 && holdsBack.length === effects.length && report.suggestedRulesChangeTheScore === true) {
     const count = report.suggestedAiignore.length;
     console.log(
-      `${count} rule${count === 1 ? '' : 's'} would change what reaches the model by ${report.suggestedRulesPoints >= 0 ? '+' : ''}${report.suggestedRulesPoints} points at strength ${strength.level}.`
+      `${count} rule${plural(count)} would change what reaches the model by ${report.suggestedRulesPoints >= 0 ? '+' : ''}${report.suggestedRulesPoints} points at strength ${strength.level}.`
     );
   } else {
-    console.log(
-      `At strength ${strength.level} the strength already blocks these files: writing them changes nothing that reaches the model.`
-    );
+    if (holdsBack.length > 0) {
+      // The count is of files, not of rules: `server.key` matches two files.
+      const rules = holdsBack.length;
+      const files = report.suggestionEffects.newlyBlockedFiles;
+      const subject = `${rules} rule${plural(rules)} above would hold back ${files} file${plural(files)} that reach${files === 1 ? 'es' : ''} the model today`;
+      console.log(
+        report.suggestedRulesChangeTheScore === true
+          ? `${subject} and change what reaches the model by ${report.suggestedRulesPoints >= 0 ? '+' : ''}${report.suggestedRulesPoints} points at strength ${strength.level}.`
+          : `${subject}; what reaches the model stays at ${report.effectiveScore}/100.`
+      );
+    }
+    if (alreadyBlocked.length > 0) {
+      const count = alreadyBlocked.length;
+      console.log(
+        count === effects.length
+          ? `At strength ${strength.level} the strength already blocks these files: writing them changes nothing that reaches the model.`
+          : `At strength ${strength.level} the strength already blocks the files ${count} of the rules above ${count === 1 ? 'matches' : 'match'}: writing ${count === 1 ? 'it' : 'them'} changes nothing that reaches the model.`
+      );
+    }
   }
 }
 if (writeResult) {
@@ -386,10 +413,14 @@ if (writeResult) {
   } else {
     console.log(`Added ${writeResult.added.length} rule(s) to ${relative}.`);
   }
+  // Why the number stays depends on the same two cases as the lines under the
+  // suggestions, so it is read from them rather than asserted.
   if (writeResult.added.length > 0 && report.suggestedRulesChangeTheScore !== true) {
-    console.log(
-      `They do not change the score at strength ${strength.level}: the strength already blocks those files.`
-    );
+    const files = report.suggestionEffects.newlyBlockedFiles;
+    const why = holdsBack.length > 0
+      ? `: the ${files} file${plural(files)} they ${writeResult.dryRun ? 'would hold' : 'hold'} back cost no points`
+      : alreadyBlocked.length > 0 ? ': the strength already blocks those files' : '';
+    console.log(`They do not change the score at strength ${strength.level}${why}.`);
   }
 }
 
