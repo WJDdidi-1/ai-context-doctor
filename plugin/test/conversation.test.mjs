@@ -112,6 +112,9 @@ test('noise reads are named, cost score, and become the suggested rules', () => 
   assert.equal(posix(report.noise[0].relativePath), 'dist/bundle.min.js');
   assert.equal(posix(report.noise[0].path), 'dist/bundle.min.js');
   assert.equal(report.noiseBytes, 4000);
+  // Regression for the Windows separator: the projection's paths are native
+  // there (`dist\bundle.min.js`), and the rule made from them must still be
+  // `dist/`. Before the fix it was the file's own name, with backslashes.
   assert.deepEqual(report.suggestedAiignore, ['dist/']);
 });
 

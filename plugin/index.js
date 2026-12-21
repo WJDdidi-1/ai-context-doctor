@@ -560,7 +560,12 @@ function filesFromOps(ops, cwd) {
     let relative = null;
     if (typeof cwd === 'string' && cwd.length > 0) {
       const rel = path.relative(cwd, entry.path);
-      if (rel.length > 0 && rel.startsWith('..') === false && path.isAbsolute(rel) === false) relative = rel;
+      if (rel.length > 0 && rel.startsWith('..') === false && path.isAbsolute(rel) === false) {
+        // One separator from here on: the report's paths, and the rules made
+        // from them, are written with `/` — on Windows too, where
+        // `path.relative` answers with backslashes.
+        relative = rel.split(path.sep).join('/');
+      }
     }
     let bytes = 0;
     try {

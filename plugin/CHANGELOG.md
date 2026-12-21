@@ -13,6 +13,11 @@
 - **A folder row is noise only when every file below it is output.** A folder
   that holds an unsure or hand-written file is a plain folder and offers no
   rule for itself.
+- **On Windows the conversation report's paths and its suggested rules use
+  `/`.** `path.relative` answers with backslashes there, so a read of
+  `dist/bundle.min.js` was reported as `dist\bundle.min.js` and the rule
+  offered for it was that file name instead of `dist/`. The separator is
+  normalised once, where the path enters the report; the rules are unchanged.
 - **`npm test` in the repository root now runs this suite** (it was never run
   before a release). The test fixtures name emitted files (`app.min.js`) where
   they rely on the directory alone; `test/evidence.test.mjs` checks the plugin
