@@ -50,7 +50,10 @@ Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.
   `deploy.sh`, `scripts/deploy.py` and `deployment.py` keep the review hint.
   Code that is not a script (`src/deployment.go`, `lib/deployer.ts`,
   `deploy.js`) is never one, whatever it is called, and neither is anything
-  under a documentation directory or with a documentation extension.
+  under a documentation directory or with a documentation extension. Known:
+  a workflow or manifest file whose name starts with deploy
+  (`.github/workflows/deploy.yml`, `deploy.json`) gets the same hint, because
+  no file is read to tell a manifest from a configuration file.
 - **The Harness plugin classifies with the scan's evidence.** `dsh-aiignore`
   called the classifier with a bare path, so after the change above an ignored
   `dist/app.js` was no longer stopped by the guard, and the plugin's own test
@@ -59,7 +62,11 @@ Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.
   the file tree a folder row is noise only when every file below it is output;
   a folder that holds an unsure or hand-written file is a plain folder. The
   plugin reads the same git facts as the CLI (`git ls-files`,
-  `git check-ignore`; nothing is written, no file contents are read).
+  `git check-ignore`; nothing is written, no file contents are read). This
+  change is in this repository's `plugin/` sources: the published
+  `dsh-aiignore` 0.38.2 depends on `ai-context-doctor` `^0.7.2` and is not
+  affected by this release. The plugin behaviour described here ships with
+  the next plugin release, which raises that range.
 - **15 more lockfile names** (`Cargo.lock`, `go.sum`, `Gemfile.lock`,
   `Pipfile.lock`, `poetry.lock`, `uv.lock`, `composer.lock`, `mix.lock`,
   `Package.resolved`, `Podfile.lock`, `pubspec.lock`, `packages.lock.json`,

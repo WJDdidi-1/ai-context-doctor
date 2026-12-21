@@ -90,7 +90,7 @@ Next step:
 Run this before asking your coding agent to inspect a larger repo.
 ```
 
-The same build ran on 40 well-known public repositories (TypeScript/JavaScript, Python, Go, Rust, Java, C), the same commits as the 0.8.0 study. None of the 80 scans failed. A run took 0.05 s to 3.77 s, median 0.14 s, started with `node` directly (the 0.8.0 timings went through `npx`, so they are not comparable).
+The same build ran on 40 well-known public repositories (TypeScript/JavaScript, Python, Go, Rust, Java, C), the same commits as the 0.8.0 study. None of the 80 scans failed. A run took 0.05 s to 4.02 s, median 0.165 s, started with `node` directly (the 0.8.0 timings went through `npx`, so they are not comparable).
 
 | Over 40 public repositories | Min | Median | Max |
 | --- | --- | --- | --- |

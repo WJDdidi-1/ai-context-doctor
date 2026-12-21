@@ -92,7 +92,7 @@ Next step:
 Run this before asking your coding agent to inspect a larger repo.
 ```
 
-同一个构建还跑了 40 个知名公开仓库（TypeScript/JavaScript、Python、Go、Rust、Java、C），版本与 0.8.0 研究完全相同。80 次扫描没有一次失败。单次耗时 0.05 秒到 3.77 秒，中位数 0.14 秒（直接用 `node` 启动；0.8.0 的耗时是经 `npx` 测的，两者不可比）。
+同一个构建还跑了 40 个知名公开仓库（TypeScript/JavaScript、Python、Go、Rust、Java、C），版本与 0.8.0 研究完全相同。80 次扫描没有一次失败。单次耗时 0.05 秒到 4.02 秒，中位数 0.165 秒（直接用 `node` 启动；0.8.0 的耗时是经 `npx` 测的，两者不可比）。
 
 | 40 个公开仓库 | 最低 | 中位数 | 最高 |
 | --- | --- | --- | --- |

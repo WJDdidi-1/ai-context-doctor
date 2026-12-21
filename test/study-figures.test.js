@@ -1,0 +1,98 @@
+'use strict';
+
+// The figures the READMEs and the CHANGELOG quote from the public-repository
+// study of 0.9.0, held to a copy of the measured summary:
+// test/fixtures/public-repo-study-summary.json (data set
+// 2026-12-21-acd-noise-score-r2, build e4c107f). When the study is run again,
+// regenerate that file first; these tests then fail on every number that a
+// document still quotes from the previous run.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('path');
+
+const root = path.join(__dirname, '..');
+const read = (name) => require('fs').readFileSync(path.join(root, name), 'utf8');
+const study = require('./fixtures/public-repo-study-summary.json');
+
+const row = (label, triple) => `| ${label} | ${triple.min} | ${triple.median} | ${triple.max} |`;
+const fiveRepoRow = (repo) => {
+  const item = study.beforeAfter[repo];
+  return `| \`${repo}\` | ${item.defaultBefore} → ${item.defaultAfter} | ${item.offBefore} → ${item.offAfter} | ${item.kbBefore} → ${item.kbAfter} |`;
+};
+
+for (const name of ['README.md', 'docs/README.zh-CN.md']) {
+  const english = name === 'README.md';
+
+  test(`${name}: the timing line is the re-measured one`, () => {
+    const text = read(name);
+    const { min, median, max } = study.timingSeconds;
+    const expected = english
+      ? `A run took ${min} s to ${max} s, median ${median} s, started with \`node\` directly`
+      : `单次耗时 ${min} 秒到 ${max} 秒，中位数 ${median} 秒`;
+    assert.ok(text.includes(expected), `${name} does not say: ${expected}`);
+    // The previous run's figures (4bdd56c) must be gone.
+    assert.doesNotMatch(text, /3\.77|median 0\.14 s|中位数 0\.14 秒/);
+    assert.ok(text.includes(String(study.scans)), `${study.scans} scans`);
+  });
+
+  test(`${name}: the score table carries min / median / max of both scores`, () => {
+    const text = read(name);
+    assert.ok(text.includes(row('`AI Context Health`', study.health)), `health row ${row('`AI Context Health`', study.health)}`);
+    assert.ok(text.includes(`| ${study.effective.min} | ${study.effective.median} | ${study.effective.max} |`), 'the row of what reaches the model');
+  });
+
+  test(`${name}: lost points, repositories at 100 and the largest gain from --write`, () => {
+    const text = read(name);
+    const { noise, binary, actionable } = study.lostPoints;
+    if (english) {
+      assert.ok(text.includes(`${noise} for noise and ${binary} for binaries, ${actionable} for actionable rules`));
+      assert.ok(text.includes(`${study.fullScoreHealth} repositories score exactly 100`));
+      assert.ok(text.includes(`moved the score by up to ${study.largestOffGain} points`));
+    } else {
+      assert.ok(text.includes(`噪音 ${noise}、二进制 ${binary}、可行动规则 ${actionable}`));
+      assert.ok(text.includes(`正好 100 分的有 ${study.fullScoreHealth} 个`));
+      assert.ok(text.includes(`分数最多变了 ${study.largestOffGain} 分`));
+    }
+  });
+
+  test(`${name}: the five-repository before → after table is the measured one, row by row`, () => {
+    const text = read(name);
+    const repos = Object.keys(study.beforeAfter);
+    assert.equal(repos.length, 5);
+    for (const repo of repos) {
+      const expected = fiveRepoRow(repo);
+      assert.ok(text.includes(expected), `${name} lacks the row: ${expected}`);
+    }
+  });
+}
+
+test('CHANGELOG: the score range and the count at 100 are the measured ones', () => {
+  const text = read('CHANGELOG.md');
+  const { oldHealth, health } = study;
+  assert.ok(text.includes(`${oldHealth.min} / ${oldHealth.median} / ${oldHealth.max} (min / median / max) to ${health.min} / ${health.median} / ${health.max}`));
+  assert.ok(text.includes(`${study.fullScoreHealth} of ${study.repositories} now score 100`));
+});
+
+test('the study document carries the measured status counts and tracked-output counts', () => {
+  const text = read('docs/research/2026-12-21-public-repo-study.md');
+  const counts = study.statusCounts;
+  const sentence = `${counts['Fixable noise found']} × \`Fixable noise found\`, ${counts['A little fixable noise found']} × \`A little fixable noise found\`, `
+    + `${counts['Binary files dominate what reaches the model']} × \`Binary files dominate what reaches the model\`, `
+    + `${counts['A few binary files reach the model']} × \`A few binary files reach the model\`, `
+    + `${counts['Looks clean for an AI coding agent']} × \`Looks clean for an AI coding agent\``;
+  assert.ok(text.includes(sentence), sentence);
+  assert.equal(Object.values(counts).reduce((sum, value) => sum + value, 0), study.repositories);
+  assert.ok(text.includes(`${study.unknownOutput.files} files, ${study.unknownOutput.megabytes} MB over ${study.unknownOutput.repositories} repositories`));
+});
+
+test('the measured build of the fixture is a commit of this branch', (t) => {
+  const { spawnSync } = require('child_process');
+  // A packed install has no git repository to ask.
+  if (spawnSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: root }).status !== 0) {
+    t.skip('not a git checkout');
+    return;
+  }
+  const contains = spawnSync('git', ['cat-file', '-e', `${study.measuredBuild}^{commit}`], { cwd: root });
+  assert.equal(contains.status, 0, `${study.measuredBuild} is not a commit here`);
+});
