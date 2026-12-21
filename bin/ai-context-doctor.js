@@ -73,8 +73,8 @@ function printHelp() {
   console.log('Find what your AI coding agent should not read.');
   console.log('');
   console.log('Usage:');
-  console.log('  node bin/ai-context-doctor.js [directory]');
-  console.log('  node bin/ai-context-doctor.js [directory] --explain <path>');
+  console.log('  npx -y ai-context-doctor [directory]');
+  console.log('  npx -y ai-context-doctor [directory] --explain <path>');
   console.log('');
   console.log('Options:');
   console.log('  --help      Show this help.');
@@ -84,12 +84,18 @@ function printHelp() {
   console.log('  --write     Add the suggested rules to .aiignore in the scanned directory.');
   console.log('  --dry-run   With --write, show what would be added without writing.');
   console.log('');
+  console.log('Strength:');
+  console.log('  How much is held back on its own, whatever the .aiignore rules say. It is read');
+  console.log('  from .aiignore.policy.json in the scanned directory: { "level": 1 } is Off, where');
+  console.log('  only .aiignore rules apply. Without that file it is 3, Balanced: generated output,');
+  console.log('  lockfiles, logs and files over 1 MB. There is no command-line option for it.');
+  console.log('');
   console.log('Examples:');
-  console.log('  node bin/ai-context-doctor.js');
-  console.log('  node bin/ai-context-doctor.js ../some-repo');
-  console.log('  node bin/ai-context-doctor.js --explain src/index.js');
-  console.log('  node bin/ai-context-doctor.js --write');
-  console.log('  node bin/ai-context-doctor.js --write --dry-run');
+  console.log('  npx -y ai-context-doctor');
+  console.log('  npx -y ai-context-doctor ../some-repo');
+  console.log('  npx -y ai-context-doctor --explain src/index.js');
+  console.log('  npx -y ai-context-doctor --write');
+  console.log('  npx -y ai-context-doctor --write --dry-run');
   console.log('');
   console.log('What it does:');
   console.log('  Scans a local directory for obvious context noise.');
@@ -346,6 +352,20 @@ if (report.review.length === 0) {
   }
 }
 console.log('');
+// What each suggested rule does at this strength. Every rule is in exactly
+// one of three classes, and both the lines under the suggestions and the
+// reason `--write` gives read them: it would hold back files that reach the
+// model today, or every file it matches is held back by the strength, or
+// every file it matches is held back already but at least one only by a
+// rule the folder has in .aiignore.
+const effects = report.suggestionEffects.rules;
+const holdsBack = effects.filter((effect) => effect.newlyBlockedFiles > 0);
+const alreadyBlocked = effects.filter((effect) =>
+  effect.newlyBlockedFiles === 0 && effect.matchedFiles > 0 && effect.blockedByStrength === effect.matchedFiles);
+const coveredByRule = effects.filter((effect) =>
+  effect.newlyBlockedFiles === 0 && effect.matchedFiles > 0 && effect.blockedByStrength < effect.matchedFiles);
+const plural = (count) => (count === 1 ? '' : 's');
+const matches = (count) => (count === 1 ? 'matches' : 'match');
 console.log('Suggested .aiignore:');
 if (report.suggestedAiignore.length === 0) {
   console.log('No suggestions yet.');
@@ -353,19 +373,40 @@ if (report.suggestedAiignore.length === 0) {
   for (const suggestion of report.suggestedAiignore) {
     console.log(suggestion);
   }
-  // The number is the change in what reaches the model at the current strength
-  // (0.8.0 semantics). Saying "here are the rules" without saying what they
-  // change invites people to write a file and wonder why nothing moved.
+  // Two different facts about a suggested rule at the current strength used
+  // to share one sentence. A rule matches files that reach the model today, so
+  // writing it holds them back, whether or not that moves the score (a key
+  // file is not scored as noise). Or every file it matches is already held
+  // back by the strength, so writing it changes nothing (0.8.0 semantics for
+  // a lockfile at Balanced). Each sentence is printed only for its own case;
+  // a rule whose files a rule already in .aiignore blocks gets neither.
+
   console.log('');
-  if (report.suggestedRulesChangeTheScore === true) {
+  if (holdsBack.length > 0 && alreadyBlocked.length === 0 && holdsBack.length === effects.length && report.suggestedRulesChangeTheScore === true) {
     const count = report.suggestedAiignore.length;
     console.log(
-      `${count} rule${count === 1 ? '' : 's'} would change what reaches the model by ${report.suggestedRulesPoints >= 0 ? '+' : ''}${report.suggestedRulesPoints} points at strength ${strength.level}.`
+      `${count} rule${plural(count)} would change what reaches the model by ${report.suggestedRulesPoints >= 0 ? '+' : ''}${report.suggestedRulesPoints} points at strength ${strength.level}.`
     );
   } else {
-    console.log(
-      `At strength ${strength.level} the strength already blocks these files: writing them changes nothing that reaches the model.`
-    );
+    if (holdsBack.length > 0) {
+      // The count is of files, not of rules: `server.key` matches two files.
+      const rules = holdsBack.length;
+      const files = report.suggestionEffects.newlyBlockedFiles;
+      const subject = `${rules} rule${plural(rules)} above would hold back ${files} file${plural(files)} that reach${files === 1 ? 'es' : ''} the model today`;
+      console.log(
+        report.suggestedRulesChangeTheScore === true
+          ? `${subject} and change what reaches the model by ${report.suggestedRulesPoints >= 0 ? '+' : ''}${report.suggestedRulesPoints} points at strength ${strength.level}.`
+          : `${subject}; what reaches the model stays at ${report.effectiveScore}/100.`
+      );
+    }
+    if (alreadyBlocked.length > 0) {
+      const count = alreadyBlocked.length;
+      console.log(
+        count === effects.length
+          ? `At strength ${strength.level} the strength already blocks these files: writing them changes nothing that reaches the model.`
+          : `At strength ${strength.level} the strength already blocks the files ${count} of the rules above ${matches(count)}: writing ${count === 1 ? 'it' : 'them'} changes nothing that reaches the model.`
+      );
+    }
   }
 }
 if (writeResult) {
@@ -386,10 +427,27 @@ if (writeResult) {
   } else {
     console.log(`Added ${writeResult.added.length} rule(s) to ${relative}.`);
   }
+  // Why the number stays is read from the same three classes as the lines
+  // under the suggestions, one clause per class that is present. One blanket
+  // clause for a mix said "the strength already blocks those files" in a
+  // folder where the user's own `*.key` held back two of the three rules.
   if (writeResult.added.length > 0 && report.suggestedRulesChangeTheScore !== true) {
-    console.log(
-      `They do not change the score at strength ${strength.level}: the strength already blocks those files.`
-    );
+    const files = report.suggestionEffects.newlyBlockedFiles;
+    const clauses = [];
+    if (holdsBack.length > 0) {
+      clauses.push(`the ${files} file${plural(files)} they ${writeResult.dryRun ? 'would hold' : 'hold'} back cost no points`);
+    }
+    if (alreadyBlocked.length > 0) {
+      clauses.push(alreadyBlocked.length === effects.length
+        ? 'the strength already blocks those files'
+        : `the strength already blocks the files ${alreadyBlocked.length} of the rules above ${matches(alreadyBlocked.length)}`);
+    }
+    if (coveredByRule.length > 0) {
+      clauses.push(coveredByRule.length === effects.length
+        ? 'a rule already in .aiignore blocks those files'
+        : `${coveredByRule.length} of the rules above ${matches(coveredByRule.length)} only files a rule already in .aiignore blocks`);
+    }
+    console.log(`They do not change the score at strength ${strength.level}${clauses.length > 0 ? `: ${clauses.join(', and ')}` : ''}.`);
   }
 }
 

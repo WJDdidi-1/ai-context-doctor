@@ -3,7 +3,8 @@
 // The figures the READMEs and the CHANGELOG quote from the public-repository
 // study of 0.9.0, held to a copy of the measured summary:
 // test/fixtures/public-repo-study-summary.json (data set
-// 2026-12-21-acd-noise-score-r2, build e4c107f). When the study is run again,
+// 2026-12-21-acd-noise-score-r2, build e4c107f, landed on main as the
+// squash of PR #296). When the study is run again,
 // regenerate that file first; these tests then fail on every number that a
 // document still quotes from the previous run.
 
@@ -86,7 +87,7 @@ test('the study document carries the measured status counts and tracked-output c
   assert.ok(text.includes(`${study.unknownOutput.files} files, ${study.unknownOutput.megabytes} MB over ${study.unknownOutput.repositories} repositories`));
 });
 
-test('the measured build of the fixture is a commit of this branch', (t) => {
+test('the commit that carries the study is in this history, and the measured build is on record', (t) => {
   const { spawnSync } = require('child_process');
   const git = (args) => spawnSync('git', args, { cwd: root });
   // A packed install has no git repository to ask.
@@ -94,13 +95,22 @@ test('the measured build of the fixture is a commit of this branch', (t) => {
     t.skip('not a git checkout');
     return;
   }
-  // CI (actions/checkout) is a shallow clone of one commit: the measured build
-  // is in the branch's history but not in what the checkout can see. The
-  // field stays in the fixture as a note of where the figures come from.
+  // CI (actions/checkout) is a shallow clone of one commit: the commit that
+  // landed the study is in the branch's history but not in what the checkout
+  // can see.
   if (git(['rev-parse', '--is-shallow-repository']).stdout.toString().trim() === 'true') {
-    t.skip('shallow clone: the measured build is not in view');
+    t.skip('shallow clone: the commit that landed the study is not in view');
     return;
   }
-  const contains = git(['cat-file', '-e', `${study.measuredBuild}^{commit}`]);
-  assert.equal(contains.status, 0, `${study.measuredBuild} is not a commit here`);
+  // PR #296 was squash-merged, so e4c107f, the build the figures were measured
+  // on, is not on main. It stays in the fixture as the note of where the
+  // numbers come from, and it has to remain a well-formed commit id.
+  assert.match(study.measuredBuild, /^[0-9a-f]{40}$/, 'measuredBuild records a full commit id');
+  // What main has is the squash commit, with the PR head's tree. A full
+  // checkout that cannot find it has lost the provenance of every figure here.
+  const landed = git(['cat-file', '-e', `${study.studyLandedIn}^{commit}`]);
+  assert.equal(landed.status, 0, `${study.studyLandedIn} is not a commit here`);
+  // And it belongs to this history, not only to some other fetched ref.
+  const inHistory = git(['merge-base', '--is-ancestor', study.studyLandedIn, 'HEAD']);
+  assert.equal(inHistory.status, 0, `${study.studyLandedIn} is not in the history of HEAD`);
 });

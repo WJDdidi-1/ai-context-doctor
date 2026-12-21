@@ -1,6 +1,7 @@
 {
   "_source": "reports/research/data/2026-12-21-acd-noise-score-r2/summary.json and aggregate.csv in the OrcaGitProjects workspace: run 85, build e4c107f, 2026-12-21. Copied here so the READMEs and the CHANGELOG can be checked against it without that workspace. test/study-figures.test.js reads it.",
   "measuredBuild": "e4c107f3e16abe6d9c658942d0488fe7edb550d1",
+  "studyLandedIn": "315432c210b7b603988e4271dfe7cf2e97c8f51e",
   "repositories": 40,
   "scans": 80,
   "runsFailed": 0,

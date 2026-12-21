@@ -10,7 +10,7 @@
 **AI 编程助手会一个文件一个文件地读你的仓库。其中有些文件其实没用——构建产物、日志、lockfile、一个 40 MB 的数据文件。这个工具几秒钟就能把它们找出来，告诉你哪些该挡在 AI 之外。**
 
 ```bash
-npx ai-context-doctor
+npx -y ai-context-doctor
 ```
 
 不用安装、不用登录、不需要 API key、不上传任何东西。它只看文件名、大小、git 的跟踪/忽略状态，以及你的忽略/策略文件；不读文件内容。
@@ -56,6 +56,8 @@ Run this before asking your coding agent to inspect a larger repo.
 ```
 
 输出正文目前是英文，命令行参数也一样；本文件解释每一行是什么意思。
+
+**力度（strength）**是不看 `.aiignore`、单靠它自己拦掉多少。默认是 3，`Balanced`：生成产物、锁文件、日志和超过 1 MB 的文件会被拦掉。扫描目录里的 `.aiignore.policy.json` 写着别的 `level` 时以它为准，比如 `{ "level": 1 }` 是 `Off`，这时只有 `.aiignore` 规则生效。没有对应的命令行选项。
 
 ## 在真实仓库上
 
@@ -150,7 +152,7 @@ Run this before asking your coding agent to inspect a larger repo.
 零安装直接跑：
 
 ```bash
-npx ai-context-doctor
+npx -y ai-context-doctor
 ```
 
 或者装一次：
@@ -213,7 +215,7 @@ npm run example
 ### 写入 `.aiignore`
 
 ```bash
-npx ai-context-doctor --write
+npx -y ai-context-doctor --write
 ```
 
 `--write` 会把报告建议的规则追加到被扫描目录的 `.aiignore`。它只追加：你已有的注释和规则原样保留，连续跑两次第二次什么都不会加。文件不存在时会新建，并带两行说明性注释。
@@ -227,16 +229,16 @@ npx ai-context-doctor --write
 ### JSON 输出
 
 ```bash
-npx ai-context-doctor ./some-repo --json
+npx -y ai-context-doctor ./some-repo --json
 ```
 
-返回 `schemaVersion`、`repo`、`scannedFiles`、`scannedBytes`、`healthScore`、`status`、`noisePercent`、`usefulPercent`、`topNoise`、`scoreBreakdown`（健康分背后的计分项：`noise`、`binary`、`actionable`）、`scoreLost`、`effectiveScore`、`effectiveScoreWithoutRules`、`rulesChangeTheScore`、`suggestedRulesChangeTheScore`、`suggestedRulesPoints`、`actionableRules`、`effectiveBreakdown`、`effectiveLost`、`blockedBytes`、`blockedFiles`、`allowedBytes`、`allowedFiles`、`largestBytes`、`binaryBytes`、`size`、`largeFiles`、`unknownOutput`、`gitMetadata`、`blocked`、`blockedDetails`（别名 `blockedReasons`：逐文件一条，带 `rule`、`matchedRule`、`category`、`level`、`levelLabel`、`blockedBy`、`source`，因力度被挡时还有 `levelReason` / `limitBytes`）、`review`、`suggestedAiignore`、`tokenEstimate`，以及 `strength` / `strengthLabel`（这次评分用的力度，方便两次运行对比）。`size`、`largeFiles` 和 `unknownOutput` 只报告、不计分：`unknownOutput` 是构建目录下没有任何证据、说不清是不是产物的文件数。默认力度 3 下写建议规则通常不会改变分数——力度本身已经挡住了那些类别——命令行会直接说出来，而不是暗示这个文件有用。触发扫描上限时还会带 `truncated: true`。
+返回 `schemaVersion`、`repo`、`scannedFiles`、`scannedBytes`、`healthScore`、`status`、`noisePercent`、`usefulPercent`、`topNoise`、`scoreBreakdown`（健康分背后的计分项：`noise`、`binary`、`actionable`）、`scoreLost`、`effectiveScore`、`effectiveScoreWithoutRules`、`rulesChangeTheScore`、`suggestedRulesChangeTheScore`、`suggestedRulesPoints`、`actionableRules`、`effectiveBreakdown`、`effectiveLost`、`blockedBytes`、`blockedFiles`、`allowedBytes`、`allowedFiles`、`largestBytes`、`binaryBytes`、`size`、`largeFiles`、`unknownOutput`、`gitMetadata`、`blocked`、`blockedDetails`（别名 `blockedReasons`：逐文件一条，带 `rule`、`matchedRule`、`category`、`level`、`levelLabel`、`blockedBy`、`source`，因力度被挡时还有 `levelReason` / `limitBytes`）、`review`、`suggestedAiignore`、`suggestionEffects`（每条 `suggestedAiignore` 规则一项：它匹配多少文件、其中今天已拦住多少、仅靠力度就拦住多少、写入后会多拦住多少）、`tokenEstimate`，以及 `strength` / `strengthLabel`（这次评分用的力度，方便两次运行对比）。`size`、`largeFiles` 和 `unknownOutput` 只报告、不计分：`unknownOutput` 是构建目录下没有任何证据、说不清是不是产物的文件数。默认力度 3 下写建议规则通常不会改变分数——力度本身已经挡住了那些类别——命令行会直接说出来，而不是暗示这个文件有用。触发扫描上限时还会带 `truncated: true`。
 
 `blocked` 里每个路径标签都带 `rule`（匹配到的规则文本，力度挡住时为 `null`）、`category`、`level` / `levelLabel` 和 `blockedBy`（`rule` 或 `level`），`files` 再列出该标签下的每个文件。这样一条 `dist/app.js` 记录能直接回答「哪条规则、哪一类、哪一档力度」。
 
 加上 `--write` 时会多一个 `write` 对象：`path`、`created`、`added`、`written`、`dryRun`。
 
-在一个没有 git 元数据的小仓库上——六个源码文件、一个 `package-lock.json`、一个 `dist/`（里面有产物 `app.min.js` 和一个普通脚本 `app.js`）、一个 `deploy.sh` 和一张 2 KB 的 logo——运行 `npx ai-context-doctor ./some-repo --json`，输出是：
+在一个没有 git 元数据的小仓库上——六个源码文件、一个 `package-lock.json`、一个 `dist/`（里面有产物 `app.min.js` 和一个普通脚本 `app.js`）、一个 `deploy.sh` 和一张 2 KB 的 logo——运行 `npx -y ai-context-doctor ./some-repo --json`，输出是：
 
 ```json
 {
@@ -274,6 +276,7 @@ npx ai-context-doctor ./some-repo --json
   "blockedReasons": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}, {"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}],
   "review": [{"path": "deploy.sh", "reason": "deployment script"}],
   "suggestedAiignore": ["package-lock.json", "dist/app.min.js"],
+  "suggestionEffects": {"rules": [{"rule": "package-lock.json", "matchedFiles": 1, "blockedFiles": 1, "blockedByStrength": 1, "newlyBlockedFiles": 0, "newlyBlockedBytes": 0}, {"rule": "dist/app.min.js", "matchedFiles": 1, "blockedFiles": 1, "blockedByStrength": 1, "newlyBlockedFiles": 0, "newlyBlockedBytes": 0}], "newlyBlockedFiles": 0},
   "tokenEstimate": {"noise": {"min": 1131, "max": 1587}, "useful": {"min": 39479, "max": 55373}},
   "strength": 3,
   "strengthLabel": "Balanced"
@@ -349,14 +352,14 @@ dsh plugin --profile web add dsh-aiignore
 不需要账号，也不需要 API key。扫描只读取目录项、文件大小和 `.aiignore` / `.aiignore.policy.json`，不读其他文件内容，不建立网络连接，也不保存任何东西。
 
 ```bash
-npx ai-context-doctor .
+npx -y ai-context-doctor .
 ```
 
 **为什么这个文件被挡，或者没被挡？**
 `--explain` 会打印结论、做决定的规则、类别、大小，以及放行它会付出多少分：
 
 ```bash
-npx ai-context-doctor --explain package-lock.json
+npx -y ai-context-doctor --explain package-lock.json
 ```
 
 未知路径会报错并以退出码 2 结束，不会悄悄显示「没被挡」。详见[这个文件为什么被挡？](#这个文件为什么被挡)。
@@ -365,7 +368,7 @@ npx ai-context-doctor --explain package-lock.json
 只有传 `--write` 才会。普通扫描不写任何文件。先看会加什么：
 
 ```bash
-npx ai-context-doctor --write --dry-run
+npx -y ai-context-doctor --write --dry-run
 ```
 
 `--dry-run` 只配合 `--write` 使用，单独传会被拒绝。
@@ -374,7 +377,7 @@ npx ai-context-doctor --write --dry-run
 不会自己失败。扫描完成就返回 0，即使只有 43/100；退出码 1 表示 CLI 没能跑完扫描（选项错误或目录不可读），2 表示传给 `--explain` 的路径不在被扫描目录里。请用 `--json` 自己判断：
 
 ```bash
-npx ai-context-doctor --json > context-report.json
+npx -y ai-context-doctor --json > context-report.json
 ```
 
 然后在 CI 步骤里检查 `healthScore`、`status` 或 `blockedBytes`。
@@ -383,7 +386,7 @@ npx ai-context-doctor --json > context-report.json
 不是。`healthScore` 是看文件名和大小的体积启发式，写 `.aiignore` 规则不会改变它。默认力度 3 下，力度本身已经挡住了其中大部分类别，所以 `suggestedRulesChangeTheScore` 常常是 `false`。`--json` 会回答：在当前力度下写出这些建议，是否会改变实际到达模型的分数：
 
 ```bash
-npx ai-context-doctor --json
+npx -y ai-context-doctor --json
 ```
 
 **CLI 会阻止我的助手读这些文件吗？**

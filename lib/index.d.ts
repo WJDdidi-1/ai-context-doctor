@@ -136,6 +136,16 @@ export interface ReviewEntry {
   reason: string;
 }
 
+/** What one `suggestedAiignore` rule does at the current strength. `matchedFiles` splits into the files blocked today (`blockedFiles`, of which `blockedByStrength` are held back even with no rules) and the files writing the rule would hold back (`newlyBlockedFiles`). */
+export interface SuggestionEffect {
+  rule: string;
+  matchedFiles: number;
+  blockedFiles: number;
+  blockedByStrength: number;
+  newlyBlockedFiles: number;
+  newlyBlockedBytes: number;
+}
+
 export interface BlockedDetail {
   path: string;
   bytes: number;
@@ -201,6 +211,8 @@ export interface Report {
   blockedReasons: BlockedDetail[];
   review: ReviewEntry[];
   suggestedAiignore: string[];
+  /** One entry per `suggestedAiignore` rule, in the same order; `newlyBlockedFiles` counts the distinct files the suggested rules would hold back. */
+  suggestionEffects: { rules: SuggestionEffect[]; newlyBlockedFiles: number };
   tokenEstimate: {
     noise: TokenEstimate;
     useful: TokenEstimate;

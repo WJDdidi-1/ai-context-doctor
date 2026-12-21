@@ -10,7 +10,7 @@
 **AI coding agents read your repository file by file. Some of those files are garbage — build output, logs, lockfiles, a 40 MB data dump. This tool finds them in a few seconds and tells you what to keep away from the agent.**
 
 ```bash
-npx ai-context-doctor
+npx -y ai-context-doctor
 ```
 
 No install, no login, no API key, nothing uploaded. It only reads file names, sizes, and your ignore/policy files.
@@ -54,6 +54,8 @@ At strength 3 the strength already blocks these files: writing them changes noth
 Next step:
 Run this before asking your coding agent to inspect a larger repo.
 ```
+
+**Strength** is how much is held back on its own, whatever your `.aiignore` says. It is 3, `Balanced`, unless the scanned directory has a `.aiignore.policy.json` with another `level`: generated output, lockfiles, logs and files over 1 MB are held back. `{ "level": 1 }` is `Off`, where only `.aiignore` rules apply. There is no command-line option for it.
 
 ## On real repositories
 
@@ -148,7 +150,7 @@ Two paths read the same decision function, which is why the number on the panel 
 Run it without installing anything:
 
 ```bash
-npx ai-context-doctor
+npx -y ai-context-doctor
 ```
 
 Or install it once:
@@ -224,7 +226,7 @@ names the exact `.aiignore` line.
 ### Writing `.aiignore`
 
 ```bash
-npx ai-context-doctor --write
+npx -y ai-context-doctor --write
 ```
 
 `--write` appends the rules the report suggests to `.aiignore` in the scanned
@@ -277,7 +279,7 @@ and your teammates.
 ### JSON output
 
 ```bash
-npx ai-context-doctor ./some-repo --json
+npx -y ai-context-doctor ./some-repo --json
 ```
 
 #### JSON contract
@@ -297,11 +299,11 @@ if (report.schemaVersion !== 2) {
 
 `npm test` verifies the contract from the published artifact, not just this checkout: it runs `npm pack`, installs the tarball into an empty directory, and asserts both the report and its error payload start with `schemaVersion: 2`. Another test reads this section, so the documented number cannot drift from the number the CLI emits.
 
-Returns `schemaVersion`, `repo`, `scannedFiles`, `scannedBytes`, `healthScore`, `status`, `noisePercent`, `usefulPercent`, `topNoise`, `scoreBreakdown` (the terms behind the health score: `noise`, `binary`, `actionable`), `scoreLost`, `effectiveScore`, `effectiveScoreWithoutRules`, `rulesChangeTheScore`, `suggestedRulesChangeTheScore`, `suggestedRulesPoints`, `actionableRules`, `effectiveBreakdown`, `effectiveLost`, `blockedBytes`, `blockedFiles`, `allowedBytes`, `allowedFiles`, `largestBytes`, `binaryBytes`, `size`, `largeFiles`, `unknownOutput`, `gitMetadata`, `blocked`, `blockedDetails` (alias `blockedReasons`: one entry per blocked path with its `rule`, `matchedRule`, `category`, `level`, `levelLabel`, `blockedBy`, `source`, and `levelReason` / `limitBytes` when the strength did it), `review`, `suggestedAiignore`, `tokenEstimate`, and `strength` / `strengthLabel` — the strength the scores were computed at, so two runs stay comparable. `size`, `largeFiles` and `unknownOutput` are reported, never scored: `unknownOutput` counts the files under a build directory that have no evidence either way. The text output lists up to five blocked files and points at `--json` for the rest. `suggestedRulesChangeTheScore` answers the question the suggestion list raises: would writing these rules move the number at this strength? At the default strength 3 they usually do not — the strength already blocks those categories — and the text output says so instead of implying the file will help. `truncated: true` appears when a scan cap was hit.
+Returns `schemaVersion`, `repo`, `scannedFiles`, `scannedBytes`, `healthScore`, `status`, `noisePercent`, `usefulPercent`, `topNoise`, `scoreBreakdown` (the terms behind the health score: `noise`, `binary`, `actionable`), `scoreLost`, `effectiveScore`, `effectiveScoreWithoutRules`, `rulesChangeTheScore`, `suggestedRulesChangeTheScore`, `suggestedRulesPoints`, `actionableRules`, `effectiveBreakdown`, `effectiveLost`, `blockedBytes`, `blockedFiles`, `allowedBytes`, `allowedFiles`, `largestBytes`, `binaryBytes`, `size`, `largeFiles`, `unknownOutput`, `gitMetadata`, `blocked`, `blockedDetails` (alias `blockedReasons`: one entry per blocked path with its `rule`, `matchedRule`, `category`, `level`, `levelLabel`, `blockedBy`, `source`, and `levelReason` / `limitBytes` when the strength did it), `review`, `suggestedAiignore`, `suggestionEffects` (one entry per `suggestedAiignore` rule: how many files it matches, how many of those are blocked today, how many the strength alone blocks, and how many writing it would hold back), `tokenEstimate`, and `strength` / `strengthLabel` — the strength the scores were computed at, so two runs stay comparable. `size`, `largeFiles` and `unknownOutput` are reported, never scored: `unknownOutput` counts the files under a build directory that have no evidence either way. The text output lists up to five blocked files and points at `--json` for the rest. `suggestedRulesChangeTheScore` answers the question the suggestion list raises: would writing these rules move the number at this strength? At the default strength 3 they usually do not — the strength already blocks those categories — and the text output says so instead of implying the file will help. `truncated: true` appears when a scan cap was hit.
 
 With `--write` it also carries a `write` object: `path`, `created`, `added`, `written`, `dryRun`.
 
-On a small repository with no git metadata — six source files, a `package-lock.json`, a `dist/` holding an emitted `app.min.js` next to a plain `app.js`, a `deploy.sh` and a 2 KB logo — `npx ai-context-doctor ./some-repo --json` prints:
+On a small repository with no git metadata — six source files, a `package-lock.json`, a `dist/` holding an emitted `app.min.js` next to a plain `app.js`, a `deploy.sh` and a 2 KB logo — `npx -y ai-context-doctor ./some-repo --json` prints:
 
 ```json
 {
@@ -339,6 +341,7 @@ On a small repository with no git metadata — six source files, a `package-lock
   "blockedReasons": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}, {"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}],
   "review": [{"path": "deploy.sh", "reason": "deployment script"}],
   "suggestedAiignore": ["package-lock.json", "dist/app.min.js"],
+  "suggestionEffects": {"rules": [{"rule": "package-lock.json", "matchedFiles": 1, "blockedFiles": 1, "blockedByStrength": 1, "newlyBlockedFiles": 0, "newlyBlockedBytes": 0}, {"rule": "dist/app.min.js", "matchedFiles": 1, "blockedFiles": 1, "blockedByStrength": 1, "newlyBlockedFiles": 0, "newlyBlockedBytes": 0}], "newlyBlockedFiles": 0},
   "tokenEstimate": {"noise": {"min": 1131, "max": 1587}, "useful": {"min": 39479, "max": 55373}},
   "strength": 3,
   "strengthLabel": "Balanced"
@@ -452,14 +455,14 @@ Found a repo noise pattern AI Context Doctor should understand? Open a [context 
 No account and no API key. A scan reads directory entries, file sizes, and `.aiignore` / `.aiignore.policy.json`; it does not read other file contents, open a network connection, or store anything.
 
 ```bash
-npx ai-context-doctor .
+npx -y ai-context-doctor .
 ```
 
 **Why is this one file blocked — or not?**
 `--explain` prints the verdict, the rule that decided it, the category, the size, and what letting it through would cost:
 
 ```bash
-npx ai-context-doctor --explain package-lock.json
+npx -y ai-context-doctor --explain package-lock.json
 ```
 
 An unknown path is an error with exit code 2, not a silent "not blocked". More in [Why is this file blocked?](#why-is-this-file-blocked).
@@ -468,7 +471,7 @@ An unknown path is an error with exit code 2, not a silent "not blocked". More i
 Only when you pass `--write`. A plain scan writes nothing. To see the lines first:
 
 ```bash
-npx ai-context-doctor --write --dry-run
+npx -y ai-context-doctor --write --dry-run
 ```
 
 `--dry-run` only applies to `--write`, and it is rejected on its own.
@@ -477,7 +480,7 @@ npx ai-context-doctor --write --dry-run
 Not by itself. A completed scan exits 0 even at 43/100; exit code 1 means the CLI could not run the scan (bad option or unreadable directory), and 2 means the path passed to `--explain` is not in the scanned directory. Use `--json` and fail on the fields you care about:
 
 ```bash
-npx ai-context-doctor --json > context-report.json
+npx -y ai-context-doctor --json > context-report.json
 ```
 
 Then check `schemaVersion`, `healthScore`, `status`, or `blockedBytes` in your own CI step.
@@ -486,7 +489,7 @@ Then check `schemaVersion`, `healthScore`, `status`, or `blockedBytes` in your o
 No. `healthScore` describes the repository's own content — a heuristic over file names, sizes and git metadata — so writing `.aiignore` rules does not change it. They change what reaches the model (`effectiveScore`). At the default strength 3 the strength already blocks most of those categories, so `suggestedRulesChangeTheScore` is often `false`. `--json` answers whether writing the suggestions would move the effective score at the current strength:
 
 ```bash
-npx ai-context-doctor --json
+npx -y ai-context-doctor --json
 ```
 
 **Does the CLI stop my agent from reading these files?**
