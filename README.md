@@ -124,7 +124,7 @@ Method, all 40 rows, the friction points and the mis-categorisations found on th
 | `AI Context Health: 78/100` | The repository's own content, whatever the strength: 100 minus a noise term (up to 60), a binary term (up to 20) and an actionable term (up to 15). Size is not part of it. Removing noise files from the repository is what raises it. |
 | `Size: … not scored` | Bytes and file counts, for information only. |
 | `What reaches the model` | The same arithmetic after `.aiignore` rules and the chosen strength are applied, plus how many bytes they let through. |
-| `Blocked from the model` | Up to five blocked files, each with its category and the rule or strength cutoff that decided it. |
+| `Blocked from the model` | Up to five blocked files, each with its category and the rule or strength cutoff that decided it. More than five are counted on the next line; the full list is `blockedDetails` in the `--json` output. |
 | `Where the points go` | The terms behind the health score, so a low number is explainable instead of mysterious. |
 | `Status:` | The largest non-zero term in words. `Fixable noise found` and `Binary files dominate what reaches the model` only once that term has lost at least half its ceiling; below it, `A little fixable noise found` or `A few binary files reach the model`. It never says noise when the noise term is 0, and under 64 KB or 5 files it says `Too little to judge`. |
 | `Top context waste` | The five biggest offenders with the reason each was flagged. |
@@ -232,7 +232,11 @@ npx -y ai-context-doctor --write
 `--write` appends the rules the report suggests to `.aiignore` in the scanned
 directory. It only appends: comments and rules you already have stay exactly as
 they are, and running it twice adds nothing the second time. If the file does
-not exist it is created with a two-line header.
+not exist it is created with a two-line header. Since 0.9.1 a suggestion is
+also left out when the rules already in the file hold back every file it
+matches (`*.key` for `server.key`, `tests/certs/` for `client.pem`) or when a
+`!` line lets one of them through on purpose; the output names each one it
+left out and why.
 
 `--write --dry-run` prints what would be added and writes nothing.
 
@@ -301,7 +305,7 @@ if (report.schemaVersion !== 2) {
 
 Returns `schemaVersion`, `repo`, `scannedFiles`, `scannedBytes`, `healthScore`, `status`, `noisePercent`, `usefulPercent`, `topNoise`, `scoreBreakdown` (the terms behind the health score: `noise`, `binary`, `actionable`), `scoreLost`, `effectiveScore`, `effectiveScoreWithoutRules`, `rulesChangeTheScore`, `suggestedRulesChangeTheScore`, `suggestedRulesPoints`, `actionableRules`, `effectiveBreakdown`, `effectiveLost`, `blockedBytes`, `blockedFiles`, `allowedBytes`, `allowedFiles`, `largestBytes`, `binaryBytes`, `size`, `largeFiles`, `unknownOutput`, `gitMetadata`, `blocked`, `blockedDetails` (alias `blockedReasons`: one entry per blocked path with its `rule`, `matchedRule`, `category`, `level`, `levelLabel`, `blockedBy`, `source`, and `levelReason` / `limitBytes` when the strength did it), `review`, `suggestedAiignore`, `suggestionEffects` (one entry per `suggestedAiignore` rule: how many files it matches, how many of those are blocked today, how many the strength alone blocks, and how many writing it would hold back), `tokenEstimate`, and `strength` / `strengthLabel` — the strength the scores were computed at, so two runs stay comparable. `size`, `largeFiles` and `unknownOutput` are reported, never scored: `unknownOutput` counts the files under a build directory that have no evidence either way. The text output lists up to five blocked files and points at `--json` for the rest. `suggestedRulesChangeTheScore` answers the question the suggestion list raises: would writing these rules move the number at this strength? At the default strength 3 they usually do not — the strength already blocks those categories — and the text output says so instead of implying the file will help. `truncated: true` appears when a scan cap was hit.
 
-With `--write` it also carries a `write` object: `path`, `created`, `added`, `written`, `dryRun`.
+With `--write` it also carries a `write` object: `path`, `created`, `added`, `written`, `dryRun`; since 0.9.1 also `withheld`, the suggestions that were not appended and why (`covered` by a rule already in the file, `released` by a `!` line).
 
 On a small repository with no git metadata — six source files, a `package-lock.json`, a `dist/` holding an emitted `app.min.js` next to a plain `app.js`, a `deploy.sh` and a 2 KB logo — `npx -y ai-context-doctor ./some-repo --json` prints:
 

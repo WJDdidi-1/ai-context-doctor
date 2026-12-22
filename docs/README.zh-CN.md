@@ -126,7 +126,7 @@ Run this before asking your coding agent to inspect a larger repo.
 | `AI Context Health: 78/100` | 仓库本身的内容，与强度无关：100 减去噪音项（最多 60）、二进制项（最多 20）和可行动项（最多 15）。体积不计入。把噪音文件从仓库里删掉，这个分数才会升高。 |
 | `Size: … not scored` | 字节数和文件数，仅供参考。 |
 | `What reaches the model` | 应用 `.aiignore` 规则和当前力度之后，模型实际会看到的分数和字节数。 |
-| `Blocked from the model` | 最多列出五个被挡的文件，以及各自的类别和做出决定的规则或力度阈值。 |
+| `Blocked from the model` | 最多列出五个被挡的文件，以及各自的类别和做出决定的规则或力度阈值。超过五个时在下一行给出数量；完整列表在 `--json` 输出的 `blockedDetails` 里。 |
 | `Where the points go` | 分数背后的各个计分项，低分因此可以解释。 |
 | `Status:` | 把最大的非零计分项翻译成一句话。只有该项失分达到上限的一半，才用强措辞（`Fixable noise found`、`Binary files dominate what reaches the model`）；不到一半时用 `A little fixable noise found` 或 `A few binary files reach the model`。噪音项为 0 时绝不会说噪音；不满 64 KB 或不满 5 个文件时显示 `Too little to judge`。 |
 | `Top context waste` | 体积最大的五个噪音来源，以及各自被标出来的原因。 |
@@ -218,7 +218,7 @@ npm run example
 npx -y ai-context-doctor --write
 ```
 
-`--write` 会把报告建议的规则追加到被扫描目录的 `.aiignore`。它只追加：你已有的注释和规则原样保留，连续跑两次第二次什么都不会加。文件不存在时会新建，并带两行说明性注释。
+`--write` 会把报告建议的规则追加到被扫描目录的 `.aiignore`。它只追加：你已有的注释和规则原样保留，连续跑两次第二次什么都不会加。文件不存在时会新建，并带两行说明性注释。从 0.9.1 起，如果文件里已有的规则已经拦住了某条建议匹配的全部文件（例如 `*.key` 之于 `server.key`、`tests/certs/` 之于 `client.pem`），或者其中某个文件被一条 `!` 规则有意放行，这条建议也不会追加；输出会逐条说明跳过了什么、为什么。
 
 `--write --dry-run` 只打印会加什么，不写文件。
 
@@ -236,7 +236,7 @@ npx -y ai-context-doctor ./some-repo --json
 
 `blocked` 里每个路径标签都带 `rule`（匹配到的规则文本，力度挡住时为 `null`）、`category`、`level` / `levelLabel` 和 `blockedBy`（`rule` 或 `level`），`files` 再列出该标签下的每个文件。这样一条 `dist/app.js` 记录能直接回答「哪条规则、哪一类、哪一档力度」。
 
-加上 `--write` 时会多一个 `write` 对象：`path`、`created`、`added`、`written`、`dryRun`。
+加上 `--write` 时会多一个 `write` 对象：`path`、`created`、`added`、`written`、`dryRun`；0.9.1 起还有 `withheld`，列出没有追加的建议和原因（`covered` 已被已有规则覆盖，`released` 被 `!` 规则放行）。
 
 在一个没有 git 元数据的小仓库上——六个源码文件、一个 `package-lock.json`、一个 `dist/`（里面有产物 `app.min.js` 和一个普通脚本 `app.js`）、一个 `deploy.sh` 和一张 2 KB 的 logo——运行 `npx -y ai-context-doctor ./some-repo --json`，输出是：
 

@@ -2,6 +2,49 @@
 
 Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.org/).
 
+## 0.9.1
+
+First-run friction found on 2026-12-21 (the study of four public
+repositories), and the plugin's dependency range. No score formula, weight or
+threshold changes.
+
+- **Binary payloads that reach the model get a suggested rule.** A repository
+  of images lost the full 20 points for the binary term and was told
+  `No suggestions yet.` The scan now suggests one rule per extension for the
+  binary files that reach the model today (`*.png`), only where their bytes
+  are at least the term's floor share of the scanned bytes (1 %), at most
+  three. The rule keeps those bytes from the model and raises "What reaches
+  the model"; AI Context Health does not move, because it describes the
+  repository's own files. When every binary file is already held back by the
+  strength, no rule is suggested and the screen says so instead of
+  `No suggestions yet.`
+- **`--explain` no longer calls a binary file an ordinary source file.** It
+  says the file is counted in the binary payloads term, and for one that
+  reaches the model what holding it back with a rule would change. For a file
+  the strength already holds back it offers no rule. `--json --explain` adds
+  `kind: "binary"`, `binary` and `scoreImpact.effectiveScoreIfHeldBack` /
+  `heldBackPoints`.
+- **"Where the points go" prints one minus sign per lost number.** A dash was
+  printed as the column separator in front of the negative number
+  (`context noise  - -3.9 / 60`, `--21.7 / 60` on the demo repository); a
+  term with nothing lost read `- 0 / 20`. It is now `-3.9 / 60` and `0 / 20`.
+  The JSON `lost` values do not change.
+- **"... and N more" counts the files and names the field.** The line under
+  the five blocked files said `... and 5 more (see --json).` without saying
+  where in the JSON. It now reads `... and 1 more blocked file: the full
+  list is `blockedDetails` in the --json output.` (plural from two on).
+- **`--write` no longer appends a suggestion the folder already covers.**
+  With `*.key` in `.aiignore` it appended `server.key` and `client.key`.
+  A suggestion is left out when every file it matches is held back by a rule
+  already in the file, decided per file with the ignore matcher (last match
+  wins, `!`, `/` anchor, trailing `/`, `*` and `**`, case-sensitive), and
+  when a `!` line lets one of them through on purpose. The other lines are
+  added as before and each left-out suggestion is named with its reason.
+  `--json --write` reports them as `write.withheld`.
+- **The Harness plugin depends on `ai-context-doctor` `^0.9.0`** (was
+  `^0.7.2`), so an install gets the core 0.9 Windows path handling. The
+  plugin's own version is unchanged here.
+
 ## 0.9.0
 
 - **The health score is driven by noise and actionable problems, no longer by
