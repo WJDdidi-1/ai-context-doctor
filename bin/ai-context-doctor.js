@@ -140,10 +140,14 @@ function assertReadableDirectory(dir) {
   }
 }
 
+// `lost of weight`, right-aligned in a fixed column. Until 0.9.0 a dash was
+// printed as the column separator, which put two minus signs in a row
+// (`- -3.9 / 60`, `--21.7 / 60` on the demo repository) and made a lost
+// number read as gained.
 function printScoreBreakdown(breakdown) {
   for (const item of breakdown) {
     const lost = (item.lost === 0 ? '0' : `-${item.lost}`).padStart(5);
-    console.log(`  ${item.label.padEnd(22)} -${lost} / ${item.weight}`);
+    console.log(`  ${item.label.padEnd(22)}${lost} / ${item.weight}`);
   }
 }
 

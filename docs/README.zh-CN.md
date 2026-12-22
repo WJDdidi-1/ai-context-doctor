@@ -33,9 +33,9 @@ AI Context Health: 78/100
   Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
 Status: A little fixable noise found
 Where the points go:
-  context noise          --21.7 / 60
-  binary payloads        -    0 / 20
-  actionable rules       -    0 / 15
+  context noise         -21.7 / 60
+  binary payloads           0 / 20
+  actionable rules          0 / 15
 
 What reaches the model: 100/100
   the current strength plus .aiignore rules · strength 3 (Balanced) · 335.0 KB of 1.50 MB let through
