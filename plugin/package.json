@@ -37,7 +37,7 @@
     }
   },
   "dependencies": {
-    "ai-context-doctor": "^0.7.2"
+    "ai-context-doctor": "^0.9.0"
   },
   "repository": {
     "type": "git",

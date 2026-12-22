@@ -18,6 +18,13 @@
   `dist/bundle.min.js` was reported as `dist\bundle.min.js` and the rule
   offered for it was that file name instead of `dist/`. The separator is
   normalised once, where the path enters the report; the rules are unchanged.
+- **Depends on `ai-context-doctor` `^0.9.0`** (was `^0.7.2`), so an install
+  gets the core 0.9 Windows path handling and the evidence-aware classifier
+  the entries above are written against; the lockfile resolves 0.9.0. The
+  core needs Node 22 or later, while this package still declares
+  `node >=18`; that declaration is the host's to decide and is unchanged
+  here. The lockfile's own `version` now matches `package.json` (it had
+  stayed at 0.37.0).
 - **`npm test` in the repository root now runs this suite** (it was never run
   before a release). The test fixtures name emitted files (`app.min.js`) where
   they rely on the directory alone; `test/evidence.test.mjs` checks the plugin
