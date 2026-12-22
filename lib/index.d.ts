@@ -236,13 +236,20 @@ export interface FoundPathExplanation {
   blocked: boolean;
   category: NoiseCategory | null;
   reason: string | null;
-  kind: 'noise' | 'review' | 'ordinary';
+  /** `binary` since 0.9.1: counted in the binary payloads term, not as context noise. */
+  kind: 'noise' | 'review' | 'binary' | 'ordinary';
+  /** Since 0.9.1: whether the extension marks the file as binary. */
+  binary: boolean;
   rule: BlockDecision | null;
   scoreImpact: {
     healthScore: number | null;
     effectiveScore: number | null;
     effectiveScoreIfAllowed: number;
     points: number;
+    /** Since 0.9.1: the score that reaches the model if a rule held this one file back. */
+    effectiveScoreIfHeldBack: number | null;
+    /** Since 0.9.1: how much holding it back would change; 0 for anything but a binary file that reaches the model. */
+    heldBackPoints: number;
   };
   tokenEstimate: TokenEstimate;
 }
@@ -260,10 +267,22 @@ export type PathExplanation = FoundPathExplanation | MissingPathExplanation;
 export interface AiignorePlan {
   added: string[];
   created: boolean;
+  /**
+   * Since 0.9.1, when `paths` is given: the suggestions not written, each with
+   * why — `covered` (a rule already in the file holds back every file it
+   * matches) or `released` (a `!` line lets one of them through on purpose).
+   */
+  withheld: Array<[rule: string, why: 'covered' | 'released']>;
 }
 
 export interface WriteAiignoreOptions {
   dryRun?: boolean;
+  /**
+   * Since 0.9.1: every scanned path, relative to the scanned root. With it a
+   * suggestion the existing rules already cover is not appended; without it
+   * only an identical line is skipped.
+   */
+  paths?: Iterable<string>;
 }
 
 export interface WriteAiignoreResult extends AiignorePlan {

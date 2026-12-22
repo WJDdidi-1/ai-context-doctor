@@ -65,27 +65,21 @@ test('a mix of the strength and a rule already in .aiignore is reported as two c
   assert.equal(explainRule(root, 'server.key'), 'Rule: .aiignore rule "*.key"');
   assert.equal(explainRule(root, 'package-lock.json'), 'Rule: strength 3 (Balanced) skips lockfiles');
 
+  // Since 0.9.1 the two names the folder's `*.key` already covers are not
+  // written (test/run-friction.test.js), so the reason line is about the one
+  // rule that is written, and a line of its own names the two left out.
   // Dry run first: the real write changes .aiignore for everything after it.
   for (const args of [['--write', '--dry-run'], ['--write']]) {
     const output = run(root, ...args);
     const reason = reasonLine(output);
     assert.ok(reason, `no reason line in:\n${output}`);
-
-    assert.ok(
-      reason.includes(`the strength already blocks the files ${strength.length} of the rules above ${matches(strength.length)}`),
-      `the strength is named for ${strength.length} rule only: ${reason}`
-    );
-    assert.ok(
-      reason.includes(`${folderRule.length} of the rules above ${matches(folderRule.length)} only files a rule already in .aiignore blocks`),
-      `the folder's own rule is named for ${folderRule.length} rules: ${reason}`
-    );
-    // The blanket sentence is true for one of the three rules, so it must not be printed.
-    assert.doesNotMatch(reason, /the strength already blocks those files/);
-    assert.equal((reason.match(/, and /g) || []).length, 1, `two causes, joined once: ${reason}`);
+    assert.equal(reason, 'They do not change the score at strength 3: the strength already blocks those files.');
+    assert.match(output, /^2 suggestions are already covered by a rule in \.aiignore; (?:would not be|not) added\.$/m);
+    assert.match(output, new RegExp(`^Would add 1 rule|^Added 1 rule`, 'm'));
   }
 });
 
-test('when only a rule already in .aiignore holds the files back, the strength is not mentioned as the cause', (t) => {
+test('when only a rule already in .aiignore holds the files back, nothing is written and no reason about the strength is given', (t) => {
   const root = makeDir(t, { 'src/app.js': SOURCE, 'server.key': KEY, 'certs/client.key': KEY, '.aiignore': '*.key\n' });
 
   const report = json(root);
@@ -93,11 +87,11 @@ test('when only a rule already in .aiignore holds the files back, the strength i
   assert.equal(byFolderRule(report).length, 2);
   assert.equal(explainRule(root, 'certs/client.key'), 'Rule: .aiignore rule "*.key"');
 
-  const reason = reasonLine(run(root, '--write', '--dry-run'));
-  assert.ok(reason, 'a reason is given');
-  assert.match(reason, /a rule already in \.aiignore blocks those files/);
-  assert.doesNotMatch(reason, /strength already blocks/);
-  assert.equal(fs.existsSync(path.join(root, '.aiignore.policy.json')), false, 'nothing else is written');
+  const output = run(root, '--write', '--dry-run');
+  assert.match(output, /^\.aiignore already covers every suggestion\.$/m);
+  assert.match(output, /^2 suggestions are already covered by a rule in \.aiignore; would not be added\.$/m);
+  assert.doesNotMatch(output, /They do not change the score|strength already blocks/);
+  assert.equal(fs.readFileSync(path.join(root, '.aiignore'), 'utf8'), '*.key\n', 'the dry run writes nothing');
 });
 
 test('when the strength alone holds the files back, the reason stays the single sentence', (t) => {
