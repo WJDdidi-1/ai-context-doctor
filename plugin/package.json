@@ -57,7 +57,7 @@
     "check:baseline": "node scripts/check-baseline.mjs"
   },
   "engines": {
-    "node": ">=18",
+    "node": ">=22",
     "dsh": ">=0.2.0"
   },
   "keywords": [
