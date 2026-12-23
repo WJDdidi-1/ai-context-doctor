@@ -7,6 +7,7 @@ const packageInfo = require('../package.json');
 const { explainPath, formatBytes, writeAiignore, parseRules, readPolicy, levelFor } = require('../lib');
 // One walk feeds both the report and `--write` (it needs every scanned path).
 const { collectFiles, buildReportFrom } = require('../lib/scan');
+const { evaluateAiignore } = require('../lib/aiignore');
 
 const args = process.argv.slice(2);
 const KNOWN_FLAGS = ['--json', '--write', '--dry-run', '--help', '--version', '--explain'];
@@ -405,7 +406,7 @@ if (report.suggestedAiignore.length === 0) {
     // why, instead of a bare "No suggestions yet". The blocked paths are the
     // ones the strength or the folder's rules already hold back.
     const heldBack = new Set(report.blockedDetails.map((item) => item.path));
-    const reaching = collected.entries.filter((entry) => entry.binary === true && !heldBack.has(entry.relativePath));
+    const reaching = collected.entries.filter((entry) => entry.binary === true && !heldBack.has(entry.relativePath.split(path.sep).join('/')));
     const reachingBytes = reaching.reduce((sum, entry) => sum + entry.size, 0);
     // The binary term of what reaches the model, from the same arithmetic the
     // scan uses to decide whether a rule is worth suggesting.
@@ -511,10 +512,19 @@ if (writeResult) {
   const added = writeResult.added;
   const written = classesOf(effects.filter((effect) => added.includes(effect.rule)));
   if (added.length > 0 && report.suggestedRulesChangeTheScore !== true) {
-    const files = report.suggestionEffects.newlyBlockedFiles;
+    // The files the rules that were added hold back, each counted once. The
+    // count over every suggested rule also counted the files behind
+    // suggestions that were left out: `server.key` next to `!server.key` made
+    // the line say two files where the one rule added holds back one.
+    const heldBackToday = new Set(report.blockedDetails.map((item) => item.path));
+    const files = collected.entries.filter((entry) => {
+      const portable = entry.relativePath.split(path.sep).join('/');
+      if (heldBackToday.has(portable)) return false;
+      return added.some((rule) => evaluateAiignore([rule], portable).blocked === true);
+    }).length;
     const clauses = [];
     if (written.holdsBack.length > 0) {
-      clauses.push(`the ${files} file${plural(files)} they ${writeResult.dryRun ? 'would hold' : 'hold'} back cost no points`);
+      clauses.push(`the ${files} file${plural(files)} they ${writeResult.dryRun ? 'would hold' : 'hold'} back cost${files === 1 ? 's' : ''} no points`);
     }
     if (written.alreadyBlocked.length > 0) {
       clauses.push(written.alreadyBlocked.length === added.length
