@@ -54,7 +54,7 @@ test('FAIL-1: two extensions that each fall short of the floor but together reac
 
   const screen = run([dir], dir).stdout;
   assert.doesNotMatch(screen, /under 1%/);
-  assert.match(screen, /^2 rules would change what reaches the model by \+1 points at strength 3\.$/m);
+  assert.match(screen, /^2 rules would change what reaches the model by \+1 point at strength 3\.$/m);
 
   assert.equal(run([dir, '--write'], dir).status, 0);
   const after = reportOf(dir);

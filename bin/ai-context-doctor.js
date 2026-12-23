@@ -401,6 +401,7 @@ const classesOf = (list) => ({
 const { holdsBack, alreadyBlocked, coveredByRule } = classesOf(effects);
 const plural = (count) => (count === 1 ? '' : 's');
 const matches = (count) => (count === 1 ? 'matches' : 'match');
+const points = (value) => `${value >= 0 ? '+' : ''}${value} point${Math.abs(value) === 1 ? '' : 's'}`;
 console.log('Suggested .aiignore:');
 if (report.suggestedAiignore.length === 0) {
   const binaryLost = (report.scoreBreakdown.find((item) => item.id === 'binary') || { lost: 0 }).lost;
@@ -444,7 +445,7 @@ if (report.suggestedAiignore.length === 0) {
   if (holdsBack.length > 0 && alreadyBlocked.length === 0 && holdsBack.length === effects.length && report.suggestedRulesChangeTheScore === true) {
     const count = report.suggestedAiignore.length;
     console.log(
-      `${count} rule${plural(count)} would change what reaches the model by ${report.suggestedRulesPoints >= 0 ? '+' : ''}${report.suggestedRulesPoints} points at strength ${strength.level}.`
+      `${count} rule${plural(count)} would change what reaches the model by ${points(report.suggestedRulesPoints)} at strength ${strength.level}.`
     );
   } else {
     if (holdsBack.length > 0) {
@@ -454,7 +455,7 @@ if (report.suggestedAiignore.length === 0) {
       const subject = `${rules} rule${plural(rules)} above would hold back ${files} file${plural(files)} that reach${files === 1 ? 'es' : ''} the model today`;
       console.log(
         report.suggestedRulesChangeTheScore === true
-          ? `${subject} and change what reaches the model by ${report.suggestedRulesPoints >= 0 ? '+' : ''}${report.suggestedRulesPoints} points at strength ${strength.level}.`
+          ? `${subject} and change what reaches the model by ${points(report.suggestedRulesPoints)} at strength ${strength.level}.`
           : `${subject}; what reaches the model stays at ${report.effectiveScore}/100.`
       );
     }
