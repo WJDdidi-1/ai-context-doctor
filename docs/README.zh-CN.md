@@ -33,9 +33,9 @@ AI Context Health: 78/100
   Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
 Status: A little fixable noise found
 Where the points go:
-  context noise          --21.7 / 60
-  binary payloads        -    0 / 20
-  actionable rules       -    0 / 15
+  context noise         -21.7 / 60
+  binary payloads           0 / 20
+  actionable rules          0 / 15
 
 What reaches the model: 100/100
   the current strength plus .aiignore rules · strength 3 (Balanced) · 335.0 KB of 1.50 MB let through
@@ -61,7 +61,7 @@ Run this before asking your coding agent to inspect a larger repo.
 
 ## 在真实仓库上
 
-2026-12-21 在 [`vuejs/core`](https://github.com/vuejs/core)（`f6d7e14`）的浅克隆上运行本版本的真实输出，中间几段略去：
+2026-12-23 在 [`vuejs/core`](https://github.com/vuejs/core)（`f6d7e14`）的浅克隆上运行本版本的真实输出，中间几段略去：
 
 ```text
 AI Context Doctor
@@ -75,9 +75,9 @@ AI Context Health: 83/100
   Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
 Status: Binary files dominate what reaches the model
 Where the points go:
-  context noise          - -3.9 / 60
-  binary payloads        -  -13 / 20
-  actionable rules       -    0 / 15
+  context noise          -3.9 / 60
+  binary payloads         -13 / 20
+  actionable rules          0 / 15
 
 What reaches the model: 87/100
   the current strength plus .aiignore rules · strength 3 (Balanced) · 6.39 MB of 6.58 MB let through
@@ -87,14 +87,16 @@ Blocked from the model:
 …
 Suggested .aiignore:
 pnpm-lock.yaml
+*.png
 
-At strength 3 the strength already blocks these files: writing them changes nothing that reaches the model.
+1 rule above would hold back 2 files that reach the model today and change what reaches the model by +13 points at strength 3.
+At strength 3 the strength already blocks the files 1 of the rules above matches: writing it changes nothing that reaches the model.
 
 Next step:
 Run this before asking your coding agent to inspect a larger repo.
 ```
 
-同一个构建还跑了 40 个知名公开仓库（TypeScript/JavaScript、Python、Go、Rust、Java、C），版本与 0.8.0 研究完全相同。80 次扫描没有一次失败。单次耗时 0.05 秒到 4.02 秒，中位数 0.165 秒（直接用 `node` 启动；0.8.0 的耗时是经 `npx` 测的，两者不可比）。
+0.9.0 构建还跑了 40 个知名公开仓库（TypeScript/JavaScript、Python、Go、Rust、Java、C），版本与 0.8.0 研究完全相同。80 次扫描没有一次失败。单次耗时 0.05 秒到 4.02 秒，中位数 0.165 秒（直接用 `node` 启动；0.8.0 的耗时是经 `npx` 测的，两者不可比）。
 
 | 40 个公开仓库 | 最低 | 中位数 | 最高 |
 | --- | --- | --- | --- |
@@ -104,7 +106,7 @@ Run this before asking your coding agent to inspect a larger repo.
 
 健康分数现在由噪音和可行动的问题决定，不再由体积决定。在 0.8.0 里，这 40 个仓库扣掉的分数有 58.0 % 来自总体积、24.3 % 来自文件数；现在体积不扣分，只作为不计分的 `Size` 行打印出来，因为 agent 读的是仓库的一个子集，仓库大不等于仓库不好。40 个仓库扣掉的分数现在是噪音 155.8、二进制 368.4、可行动规则 0；正好 100 分的有 10 个。
 
-`--write` 会把建议的规则写进 `.aiignore`。在其中 5 个仓库上，对比工具写入这个文件之前和之后（`What reaches the model`；静态扫描估计值，不是 agent 实际读到的东西）：
+`--write` 会把建议的规则写进 `.aiignore`。在其中 5 个仓库上，对比 0.9.0 构建写入这个文件之前和之后（`What reaches the model`；静态扫描估计值，不是 agent 实际读到的东西）：
 
 | 仓库 | 默认强度：之前 → 之后 | 强度 `Off`（只靠规则）：之前 → 之后 | `Off` 下放行的 KB：之前 → 之后 |
 | --- | --- | --- | --- |
@@ -114,7 +116,7 @@ Run this before asking your coding agent to inspect a larger repo.
 | `golang/go` | 95 → 95 | 96 → 96 | 137,894 → 137,857 |
 | `psf/requests` | 80 → 80 | 80 → 80 | 4,347 → 4,333 |
 
-在默认强度下规则不改变任何东西，上面输出的最后一行就是这么说的：强度本身已经把那些文件挡住了。规则起作用的地方是强度 `Off`，那时 `.aiignore` 是唯一的过滤器，分数最多变了 29 分。名为 `build/`、`dist/` 或 `coverage/` 的目录不再仅凭名字被当作生成产物：从 0.9.0 起，里面的文件要有证据才算，手写源码永远不会被挡。
+用 0.9.0 的规则（全是噪音规则）时，默认强度下分数没有变化：强度本身已经把那些文件挡住了。（上面那段输出来自 0.9.1，它还建议了 `*.png`；这条规则在默认强度下确实会改变到达模型的内容。）规则起作用的地方是强度 `Off`，那时 `.aiignore` 是唯一的过滤器，分数最多变了 29 分。名为 `build/`、`dist/` 或 `coverage/` 的目录不再仅凭名字被当作生成产物：从 0.9.0 起，里面的文件要有证据才算，手写源码永远不会被挡。
 
 方法、全部 40 行数据，以及过程中遇到的摩擦点和误判，见[公开仓库研究](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-21-public-repo-study.md)（英文）。
 
@@ -126,7 +128,7 @@ Run this before asking your coding agent to inspect a larger repo.
 | `AI Context Health: 78/100` | 仓库本身的内容，与强度无关：100 减去噪音项（最多 60）、二进制项（最多 20）和可行动项（最多 15）。体积不计入。把噪音文件从仓库里删掉，这个分数才会升高。 |
 | `Size: … not scored` | 字节数和文件数，仅供参考。 |
 | `What reaches the model` | 应用 `.aiignore` 规则和当前力度之后，模型实际会看到的分数和字节数。 |
-| `Blocked from the model` | 最多列出五个被挡的文件，以及各自的类别和做出决定的规则或力度阈值。 |
+| `Blocked from the model` | 最多列出五个被挡的文件，以及各自的类别和做出决定的规则或力度阈值。超过五个时在下一行给出数量；完整列表在 `--json` 输出的 `blockedDetails` 里。 |
 | `Where the points go` | 分数背后的各个计分项，低分因此可以解释。 |
 | `Status:` | 把最大的非零计分项翻译成一句话。只有该项失分达到上限的一半，才用强措辞（`Fixable noise found`、`Binary files dominate what reaches the model`）；不到一半时用 `A little fixable noise found` 或 `A few binary files reach the model`。噪音项为 0 时绝不会说噪音；不满 64 KB 或不满 5 个文件时显示 `Too little to judge`。 |
 | `Top context waste` | 体积最大的五个噪音来源，以及各自被标出来的原因。 |
@@ -218,7 +220,7 @@ npm run example
 npx -y ai-context-doctor --write
 ```
 
-`--write` 会把报告建议的规则追加到被扫描目录的 `.aiignore`。它只追加：你已有的注释和规则原样保留，连续跑两次第二次什么都不会加。文件不存在时会新建，并带两行说明性注释。
+`--write` 会把报告建议的规则追加到被扫描目录的 `.aiignore`。它只追加：你已有的注释和规则原样保留，连续跑两次第二次什么都不会加。文件不存在时会新建，并带两行说明性注释。从 0.9.1 起，如果文件里已有的规则已经拦住了某条建议匹配的全部文件（例如 `*.key` 之于 `server.key`、`tests/certs/` 之于 `client.pem`），或者其中某个文件被一条 `!` 规则有意放行，这条建议也不会追加；输出会按原因列出跳过了哪几条（每种原因最多列五个名字，其余只给数量，完整列表在 `--json` 的 `write.withheld` 里）。
 
 `--write --dry-run` 只打印会加什么，不写文件。
 
@@ -236,7 +238,7 @@ npx -y ai-context-doctor ./some-repo --json
 
 `blocked` 里每个路径标签都带 `rule`（匹配到的规则文本，力度挡住时为 `null`）、`category`、`level` / `levelLabel` 和 `blockedBy`（`rule` 或 `level`），`files` 再列出该标签下的每个文件。这样一条 `dist/app.js` 记录能直接回答「哪条规则、哪一类、哪一档力度」。
 
-加上 `--write` 时会多一个 `write` 对象：`path`、`created`、`added`、`written`、`dryRun`。
+加上 `--write` 时会多一个 `write` 对象：`path`、`created`、`added`、`written`、`dryRun`；0.9.1 起还有 `withheld`，列出没有追加的建议和原因（`covered` 已被已有规则覆盖，`released` 被 `!` 规则放行）。
 
 在一个没有 git 元数据的小仓库上——六个源码文件、一个 `package-lock.json`、一个 `dist/`（里面有产物 `app.min.js` 和一个普通脚本 `app.js`）、一个 `deploy.sh` 和一张 2 KB 的 logo——运行 `npx -y ai-context-doctor ./some-repo --json`，输出是：
 
@@ -275,8 +277,8 @@ npx -y ai-context-doctor ./some-repo --json
   "blockedDetails": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}, {"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}],
   "blockedReasons": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}, {"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}],
   "review": [{"path": "deploy.sh", "reason": "deployment script"}],
-  "suggestedAiignore": ["package-lock.json", "dist/app.min.js"],
-  "suggestionEffects": {"rules": [{"rule": "package-lock.json", "matchedFiles": 1, "blockedFiles": 1, "blockedByStrength": 1, "newlyBlockedFiles": 0, "newlyBlockedBytes": 0}, {"rule": "dist/app.min.js", "matchedFiles": 1, "blockedFiles": 1, "blockedByStrength": 1, "newlyBlockedFiles": 0, "newlyBlockedBytes": 0}], "newlyBlockedFiles": 0},
+  "suggestedAiignore": ["package-lock.json", "dist/app.min.js", "*.png"],
+  "suggestionEffects": {"rules": [{"rule": "package-lock.json", "matchedFiles": 1, "blockedFiles": 1, "blockedByStrength": 1, "newlyBlockedFiles": 0, "newlyBlockedBytes": 0}, {"rule": "dist/app.min.js", "matchedFiles": 1, "blockedFiles": 1, "blockedByStrength": 1, "newlyBlockedFiles": 0, "newlyBlockedBytes": 0}, {"rule": "*.png", "matchedFiles": 1, "blockedFiles": 0, "blockedByStrength": 0, "newlyBlockedFiles": 1, "newlyBlockedBytes": 2048}], "newlyBlockedFiles": 1},
   "tokenEstimate": {"noise": {"min": 1131, "max": 1587}, "useful": {"min": 39479, "max": 55373}},
   "strength": 3,
   "strengthLabel": "Balanced"
@@ -323,7 +325,7 @@ dsh plugin --profile web add dsh-aiignore
 
 插件用和命令行相同的证据做判断：在 git 仓库里，git 报告被忽略的 `dist/` 普通脚本会被挡下；没有 git 元数据时它不被挡，只列为「不确定」。插件的测试套件随 `npm test` 一起运行。
 
-它声明了 `engines.dsh: ">=0.2.0"`：Harness 会在安装前检查这个范围，不符合就拒绝安装，而不是加载一半；同时需要 Node.js 18 或更新版本。在 [插件市场索引](https://raw.githubusercontent.com/WJDdidi-1/ai-context-doctor/main/market/index.json) 里它归在**上下文质量**分类下，带三个标签：*不联网*、*装好即用*、*在侧栏里*。没有侧栏服务时，同一个按钮会把面板打开成浮层卡片。源码、配置项与限制见 [`plugin/README.md`](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/plugin/README.md)。
+它声明了 `engines.dsh: ">=0.2.0"`：Harness 会在安装前检查这个范围，不符合就拒绝安装，而不是加载一半；同时需要 Node.js 22 或更新版本，与命令行工具相同。在 [插件市场索引](https://raw.githubusercontent.com/WJDdidi-1/ai-context-doctor/main/market/index.json) 里它归在**上下文质量**分类下，带三个标签：*不联网*、*装好即用*、*在侧栏里*。没有侧栏服务时，同一个按钮会把面板打开成浮层卡片。源码、配置项与限制见 [`plugin/README.md`](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/plugin/README.md)。
 
 ## 什么算噪音
 

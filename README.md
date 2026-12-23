@@ -33,9 +33,9 @@ AI Context Health: 78/100
   Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
 Status: A little fixable noise found
 Where the points go:
-  context noise          --21.7 / 60
-  binary payloads        -    0 / 20
-  actionable rules       -    0 / 15
+  context noise         -21.7 / 60
+  binary payloads           0 / 20
+  actionable rules          0 / 15
 
 What reaches the model: 100/100
   the current strength plus .aiignore rules · strength 3 (Balanced) · 335.0 KB of 1.50 MB let through
@@ -59,7 +59,7 @@ Run this before asking your coding agent to inspect a larger repo.
 
 ## On real repositories
 
-Real output of this version on a shallow clone of [`vuejs/core`](https://github.com/vuejs/core) at `f6d7e14` (2026-12-21), with the sections in between cut:
+Real output of this version on a shallow clone of [`vuejs/core`](https://github.com/vuejs/core) at `f6d7e14`, recorded 2026-12-23, with the sections in between cut:
 
 ```text
 AI Context Doctor
@@ -73,9 +73,9 @@ AI Context Health: 83/100
   Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
 Status: Binary files dominate what reaches the model
 Where the points go:
-  context noise          - -3.9 / 60
-  binary payloads        -  -13 / 20
-  actionable rules       -    0 / 15
+  context noise          -3.9 / 60
+  binary payloads         -13 / 20
+  actionable rules          0 / 15
 
 What reaches the model: 87/100
   the current strength plus .aiignore rules · strength 3 (Balanced) · 6.39 MB of 6.58 MB let through
@@ -85,14 +85,16 @@ Blocked from the model:
 …
 Suggested .aiignore:
 pnpm-lock.yaml
+*.png
 
-At strength 3 the strength already blocks these files: writing them changes nothing that reaches the model.
+1 rule above would hold back 2 files that reach the model today and change what reaches the model by +13 points at strength 3.
+At strength 3 the strength already blocks the files 1 of the rules above matches: writing it changes nothing that reaches the model.
 
 Next step:
 Run this before asking your coding agent to inspect a larger repo.
 ```
 
-The same build ran on 40 well-known public repositories (TypeScript/JavaScript, Python, Go, Rust, Java, C), the same commits as the 0.8.0 study. None of the 80 scans failed. A run took 0.05 s to 4.02 s, median 0.165 s, started with `node` directly (the 0.8.0 timings went through `npx`, so they are not comparable).
+The 0.9.0 build ran on 40 well-known public repositories (TypeScript/JavaScript, Python, Go, Rust, Java, C), the same commits as the 0.8.0 study. None of the 80 scans failed. A run took 0.05 s to 4.02 s, median 0.165 s, started with `node` directly (the 0.8.0 timings went through `npx`, so they are not comparable).
 
 | Over 40 public repositories | Min | Median | Max |
 | --- | --- | --- | --- |
@@ -102,7 +104,7 @@ The same build ran on 40 well-known public repositories (TypeScript/JavaScript, 
 
 The health score is driven by noise and actionable problems, not by size. In 0.8.0, 58.0 % of all lost points on these repositories came from sheer volume and 24.3 % from file count; size now costs nothing and is printed as an unscored `Size` line, because an agent reads a subset of a repository and a big repository is not a bad one. Over the 40 repositories the lost points are now 155.8 for noise and 368.4 for binaries, 0 for actionable rules; 10 repositories score exactly 100.
 
-`--write` adds the suggested rules to `.aiignore`. On five of the repositories, before and after the tool wrote that file (`What reaches the model`; a static-scan estimate, not what an agent actually reads):
+`--write` adds the suggested rules to `.aiignore`. On five of the repositories, before and after the 0.9.0 build wrote that file (`What reaches the model`; a static-scan estimate, not what an agent actually reads):
 
 | Repository | Default strength: before → after | Strength `Off` (rules only): before → after | KB let through at `Off`: before → after |
 | --- | --- | --- | --- |
@@ -112,7 +114,7 @@ The health score is driven by noise and actionable problems, not by size. In 0.8
 | `golang/go` | 95 → 95 | 96 → 96 | 137,894 → 137,857 |
 | `psf/requests` | 80 → 80 | 80 → 80 | 4,347 → 4,333 |
 
-At the default strength the rules change nothing, as the last line of the output above says: the strength already holds those files back. They do their work at strength `Off`, where `.aiignore` is the only filter, and there they moved the score by up to 29 points. A directory called `build/`, `dist/` or `coverage/` is no longer treated as generated output by its name alone: since 0.9.0 a file there needs evidence, and hand-written source is never held back.
+With the 0.9.0 rules, all of them noise rules, the default strength changed nothing: the strength already holds those files back. (The output above is from 0.9.1, which also suggests `*.png`; that rule does change what reaches the model at the default strength.) They do their work at strength `Off`, where `.aiignore` is the only filter, and there they moved the score by up to 29 points. A directory called `build/`, `dist/` or `coverage/` is no longer treated as generated output by its name alone: since 0.9.0 a file there needs evidence, and hand-written source is never held back.
 
 Method, all 40 rows, the friction points and the mis-categorisations found on the way are in [the public repository study](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-21-public-repo-study.md).
 
@@ -124,7 +126,7 @@ Method, all 40 rows, the friction points and the mis-categorisations found on th
 | `AI Context Health: 78/100` | The repository's own content, whatever the strength: 100 minus a noise term (up to 60), a binary term (up to 20) and an actionable term (up to 15). Size is not part of it. Removing noise files from the repository is what raises it. |
 | `Size: … not scored` | Bytes and file counts, for information only. |
 | `What reaches the model` | The same arithmetic after `.aiignore` rules and the chosen strength are applied, plus how many bytes they let through. |
-| `Blocked from the model` | Up to five blocked files, each with its category and the rule or strength cutoff that decided it. |
+| `Blocked from the model` | Up to five blocked files, each with its category and the rule or strength cutoff that decided it. More than five are counted on the next line; the full list is `blockedDetails` in the `--json` output. |
 | `Where the points go` | The terms behind the health score, so a low number is explainable instead of mysterious. |
 | `Status:` | The largest non-zero term in words. `Fixable noise found` and `Binary files dominate what reaches the model` only once that term has lost at least half its ceiling; below it, `A little fixable noise found` or `A few binary files reach the model`. It never says noise when the noise term is 0, and under 64 KB or 5 files it says `Too little to judge`. |
 | `Top context waste` | The five biggest offenders with the reason each was flagged. |
@@ -232,7 +234,12 @@ npx -y ai-context-doctor --write
 `--write` appends the rules the report suggests to `.aiignore` in the scanned
 directory. It only appends: comments and rules you already have stay exactly as
 they are, and running it twice adds nothing the second time. If the file does
-not exist it is created with a two-line header.
+not exist it is created with a two-line header. Since 0.9.1 a suggestion is
+also left out when the rules already in the file hold back every file it
+matches (`*.key` for `server.key`, `tests/certs/` for `client.pem`) or when a
+`!` line lets one of them through on purpose; the output names each one it
+left out and why (five per reason; any more are counted, and the full list is
+in `write.withheld` with `--json`).
 
 `--write --dry-run` prints what would be added and writes nothing.
 
@@ -301,7 +308,7 @@ if (report.schemaVersion !== 2) {
 
 Returns `schemaVersion`, `repo`, `scannedFiles`, `scannedBytes`, `healthScore`, `status`, `noisePercent`, `usefulPercent`, `topNoise`, `scoreBreakdown` (the terms behind the health score: `noise`, `binary`, `actionable`), `scoreLost`, `effectiveScore`, `effectiveScoreWithoutRules`, `rulesChangeTheScore`, `suggestedRulesChangeTheScore`, `suggestedRulesPoints`, `actionableRules`, `effectiveBreakdown`, `effectiveLost`, `blockedBytes`, `blockedFiles`, `allowedBytes`, `allowedFiles`, `largestBytes`, `binaryBytes`, `size`, `largeFiles`, `unknownOutput`, `gitMetadata`, `blocked`, `blockedDetails` (alias `blockedReasons`: one entry per blocked path with its `rule`, `matchedRule`, `category`, `level`, `levelLabel`, `blockedBy`, `source`, and `levelReason` / `limitBytes` when the strength did it), `review`, `suggestedAiignore`, `suggestionEffects` (one entry per `suggestedAiignore` rule: how many files it matches, how many of those are blocked today, how many the strength alone blocks, and how many writing it would hold back), `tokenEstimate`, and `strength` / `strengthLabel` — the strength the scores were computed at, so two runs stay comparable. `size`, `largeFiles` and `unknownOutput` are reported, never scored: `unknownOutput` counts the files under a build directory that have no evidence either way. The text output lists up to five blocked files and points at `--json` for the rest. `suggestedRulesChangeTheScore` answers the question the suggestion list raises: would writing these rules move the number at this strength? At the default strength 3 they usually do not — the strength already blocks those categories — and the text output says so instead of implying the file will help. `truncated: true` appears when a scan cap was hit.
 
-With `--write` it also carries a `write` object: `path`, `created`, `added`, `written`, `dryRun`.
+With `--write` it also carries a `write` object: `path`, `created`, `added`, `written`, `dryRun`; since 0.9.1 also `withheld`, the suggestions that were not appended and why (`covered` by a rule already in the file, `released` by a `!` line).
 
 On a small repository with no git metadata — six source files, a `package-lock.json`, a `dist/` holding an emitted `app.min.js` next to a plain `app.js`, a `deploy.sh` and a 2 KB logo — `npx -y ai-context-doctor ./some-repo --json` prints:
 
@@ -340,8 +347,8 @@ On a small repository with no git metadata — six source files, a `package-lock
   "blockedDetails": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}, {"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}],
   "blockedReasons": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}, {"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}],
   "review": [{"path": "deploy.sh", "reason": "deployment script"}],
-  "suggestedAiignore": ["package-lock.json", "dist/app.min.js"],
-  "suggestionEffects": {"rules": [{"rule": "package-lock.json", "matchedFiles": 1, "blockedFiles": 1, "blockedByStrength": 1, "newlyBlockedFiles": 0, "newlyBlockedBytes": 0}, {"rule": "dist/app.min.js", "matchedFiles": 1, "blockedFiles": 1, "blockedByStrength": 1, "newlyBlockedFiles": 0, "newlyBlockedBytes": 0}], "newlyBlockedFiles": 0},
+  "suggestedAiignore": ["package-lock.json", "dist/app.min.js", "*.png"],
+  "suggestionEffects": {"rules": [{"rule": "package-lock.json", "matchedFiles": 1, "blockedFiles": 1, "blockedByStrength": 1, "newlyBlockedFiles": 0, "newlyBlockedBytes": 0}, {"rule": "dist/app.min.js", "matchedFiles": 1, "blockedFiles": 1, "blockedByStrength": 1, "newlyBlockedFiles": 0, "newlyBlockedBytes": 0}, {"rule": "*.png", "matchedFiles": 1, "blockedFiles": 0, "blockedByStrength": 0, "newlyBlockedFiles": 1, "newlyBlockedBytes": 2048}], "newlyBlockedFiles": 1},
   "tokenEstimate": {"noise": {"min": 1131, "max": 1587}, "useful": {"min": 39479, "max": 55373}},
   "strength": 3,
   "strengthLabel": "Balanced"
@@ -411,7 +418,7 @@ score arithmetic (noise, binaries, suggested rules). It follows the Harness ligh
 
 It classifies with the same evidence as the CLI: inside a git repository a plain script under `dist/` is stopped when git reports it ignored, and without git metadata it is left alone and listed as unsure. Its test suite runs with `npm test`.
 
-It declares `engines.dsh: ">=0.2.0"` — the Harness checks that range before installing, and refuses the plugin rather than half-loading it — and needs Node.js 18 or newer. In the [plugin market index](https://raw.githubusercontent.com/WJDdidi-1/ai-context-doctor/main/market/index.json) it is filed under **Context quality** with three labels: *No network calls*, *Works with no setup*, *Lives in the sidebar*. Without a sidebar service the same button opens the panel as a floating card. The source, its configuration and its limits are in [`plugin/README.md`](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/plugin/README.md).
+It declares `engines.dsh: ">=0.2.0"` — the Harness checks that range before installing, and refuses the plugin rather than half-loading it — and needs Node.js 22 or newer, the same as the CLI. In the [plugin market index](https://raw.githubusercontent.com/WJDdidi-1/ai-context-doctor/main/market/index.json) it is filed under **Context quality** with three labels: *No network calls*, *Works with no setup*, *Lives in the sidebar*. Without a sidebar service the same button opens the panel as a floating card. The source, its configuration and its limits are in [`plugin/README.md`](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/plugin/README.md).
 
 ## Building your own plugin?
 

@@ -4,7 +4,10 @@
 const fs = require('fs');
 const path = require('path');
 const packageInfo = require('../package.json');
-const { scanRepository, explainPath, formatBytes, writeAiignore, parseRules, readPolicy, levelFor } = require('../lib');
+const { explainPath, formatBytes, writeAiignore, parseRules, readPolicy, levelFor } = require('../lib');
+// One walk feeds both the report and `--write` (it needs every scanned path).
+const { collectFiles, buildReportFrom } = require('../lib/scan');
+const { evaluateAiignore } = require('../lib/aiignore');
 
 const args = process.argv.slice(2);
 const KNOWN_FLAGS = ['--json', '--write', '--dry-run', '--help', '--version', '--explain'];
@@ -17,6 +20,9 @@ const KNOWN_FLAGS = ['--json', '--write', '--dry-run', '--help', '--version', '-
 // 2 (0.9.0): `healthScore` is redefined (size is no longer scored) and is
 // `null` for an empty directory; `scoreBreakdown[].id` is `noise` or `binary`.
 const SCHEMA_VERSION = 2;
+
+// How many left-out suggestions the default `--write` text names per reason.
+const WITHHELD_NAMES_SHOWN = 5;
 
 const unknownFlag = args.find((arg) => arg.startsWith('--') && !KNOWN_FLAGS.includes(arg));
 
@@ -138,10 +144,14 @@ function assertReadableDirectory(dir) {
   }
 }
 
+// `lost of weight`, right-aligned in a fixed column. Until 0.9.0 a dash was
+// printed as the column separator, which put two minus signs in a row
+// (`- -3.9 / 60`, `--21.7 / 60` on the demo repository) and made a lost
+// number read as gained.
 function printScoreBreakdown(breakdown) {
   for (const item of breakdown) {
     const lost = (item.lost === 0 ? '0' : `-${item.lost}`).padStart(5);
-    console.log(`  ${item.label.padEnd(22)} -${lost} / ${item.weight}`);
+    console.log(`  ${item.label.padEnd(22)}${lost} / ${item.weight}`);
   }
 }
 
@@ -160,7 +170,8 @@ function printTable(items, emptyMessage) {
 
 function printExplanation(result) {
   const category = result.category === null
-    ? result.kind === 'review' ? 'none (review hint, not scored as noise)' : 'none (not context noise)'
+    ? result.kind === 'review' ? 'none (review hint, not scored as noise)'
+      : result.kind === 'binary' ? 'binary payloads (scored as a share of bytes; not context noise)' : 'none (not context noise)'
     : result.category;
 
   console.log('AI Context Doctor — explain');
@@ -173,7 +184,16 @@ function printExplanation(result) {
   console.log(`Why: ${result.reason === null ? 'ordinary source file' : result.reason}`);
 
   const { points, effectiveScore, effectiveScoreIfAllowed } = result.scoreImpact;
-  if (result.blocked !== true) {
+  if (result.blocked !== true && result.kind === 'binary') {
+    // A binary file that reaches the model is not free: it is in the share of
+    // bytes the binary term is computed from. A rule can keep it out of what
+    // reaches the model; no rule moves AI Context Health.
+    const { healthScore, effectiveScoreIfHeldBack, heldBackPoints } = result.scoreImpact;
+    console.log(`Score impact: it reaches the model today and counts in the binary payloads term (health ${healthScore}/100, reaches the model ${effectiveScore}/100).`);
+    console.log(heldBackPoints > 0
+      ? `A .aiignore rule that held it back would change what reaches the model by +${heldBackPoints} points (${effectiveScore}/100 -> ${effectiveScoreIfHeldBack}/100); AI Context Health stays at ${healthScore}/100, because it describes the repository's own files.`
+      : `A .aiignore rule that held it back would not change what reaches the model (${effectiveScore}/100), and no rule changes AI Context Health (${healthScore}/100), because it describes the repository's own files.`);
+  } else if (result.blocked !== true) {
     console.log(`Score impact: none — it already reaches the model today (effective score ${effectiveScore}/100).`);
   } else if (points > 0) {
     console.log(`Score impact: allowing it would cost ${points} points (${effectiveScore}/100 -> ${effectiveScoreIfAllowed}/100).`);
@@ -226,13 +246,21 @@ if (explainArg !== null) {
   process.exit(0);
 }
 
-const report = scanRepository(cwd, { rules: localRules(), level });
+// One walk: the report is built from it, and `--write` needs every scanned
+// path to tell a suggestion the existing rules already cover from one that
+// would hold back a file that reaches the model today.
+const collected = collectFiles(cwd);
+const scanOptions = { rules: localRules(), level };
+const report = buildReportFrom(cwd, collected, scanOptions);
 
 let writeResult = null;
 
 if (writeOutput) {
   try {
-    writeResult = writeAiignore(path.join(cwd, '.aiignore'), report.suggestedAiignore, { dryRun });
+    writeResult = writeAiignore(path.join(cwd, '.aiignore'), report.suggestedAiignore, {
+      dryRun,
+      paths: collected.entries.map((entry) => entry.relativePath)
+    });
   } catch (error) {
     if (jsonOutput) {
       fs.writeSync(1, `${JSON.stringify({
@@ -263,6 +291,7 @@ if (jsonOutput) {
             path: writeResult.path,
             created: writeResult.created,
             added: writeResult.added,
+            withheld: writeResult.withheld || [],
             written: writeResult.written,
             dryRun: writeResult.dryRun
           }
@@ -322,7 +351,10 @@ if (report.blockedDetails.length > 0) {
     console.log(`- ${item.path.padEnd(26)} ${formatBytes(item.bytes).padStart(9)}   ${item.category} · ${cause}${atLevel}`);
   }
   if (report.blockedDetails.length > 5) {
-    console.log(`  ... and ${report.blockedDetails.length - 5} more (see --json).`);
+    // Name the field: the JSON report is long, and "see --json" did not say
+    // where the rest of this list is. `blockedReasons` is the same array.
+    const count = report.blockedDetails.length - 5;
+    console.log(`  ... and ${count} more blocked file${count === 1 ? '' : 's'}: the full list is \`blockedDetails\` in the --json output.`);
   }
 }
 if (report.largeFiles.files > 0) {
@@ -359,16 +391,44 @@ console.log('');
 // every file it matches is held back already but at least one only by a
 // rule the folder has in .aiignore.
 const effects = report.suggestionEffects.rules;
-const holdsBack = effects.filter((effect) => effect.newlyBlockedFiles > 0);
-const alreadyBlocked = effects.filter((effect) =>
-  effect.newlyBlockedFiles === 0 && effect.matchedFiles > 0 && effect.blockedByStrength === effect.matchedFiles);
-const coveredByRule = effects.filter((effect) =>
-  effect.newlyBlockedFiles === 0 && effect.matchedFiles > 0 && effect.blockedByStrength < effect.matchedFiles);
+const classesOf = (list) => ({
+  holdsBack: list.filter((effect) => effect.newlyBlockedFiles > 0),
+  alreadyBlocked: list.filter((effect) =>
+    effect.newlyBlockedFiles === 0 && effect.matchedFiles > 0 && effect.blockedByStrength === effect.matchedFiles),
+  coveredByRule: list.filter((effect) =>
+    effect.newlyBlockedFiles === 0 && effect.matchedFiles > 0 && effect.blockedByStrength < effect.matchedFiles)
+});
+const { holdsBack, alreadyBlocked, coveredByRule } = classesOf(effects);
 const plural = (count) => (count === 1 ? '' : 's');
 const matches = (count) => (count === 1 ? 'matches' : 'match');
+const points = (value) => `${value >= 0 ? '+' : ''}${value} point${Math.abs(value) === 1 ? '' : 's'}`;
 console.log('Suggested .aiignore:');
 if (report.suggestedAiignore.length === 0) {
-  console.log('No suggestions yet.');
+  const binaryLost = (report.scoreBreakdown.find((item) => item.id === 'binary') || { lost: 0 }).lost;
+  if (binaryLost > 0) {
+    // Points were taken for binary payloads and no rule is suggested: say
+    // why, instead of a bare "No suggestions yet". The blocked paths are the
+    // ones the strength or the folder's rules already hold back.
+    const heldBack = new Set(report.blockedDetails.map((item) => item.path));
+    const reaching = collected.entries.filter((entry) => entry.binary === true && !heldBack.has(entry.relativePath.split(path.sep).join('/')));
+    const reachingBytes = reaching.reduce((sum, entry) => sum + entry.size, 0);
+    // The binary term of what reaches the model, from the same arithmetic the
+    // scan uses to decide whether a rule is worth suggesting.
+    const reachingLost = (report.effectiveBreakdown.find((item) => item.id === 'binary') || { lost: 0 }).lost;
+    console.log(`Binary payloads cost ${binaryLost} of 20 points of AI Context Health.`);
+    if (reachingBytes === 0) {
+      console.log('No .aiignore rule would change anything: every binary file is already held back, and that score describes the repository\'s own files — only removing them from the repository raises it.');
+    } else if (reachingLost === 0) {
+      console.log('No .aiignore rule is worth writing for it: the binary files that still reach the model are under 1% of the bytes that reach the model, too little to move what reaches the model.');
+    } else {
+      // The scan suggests a rule whenever the binary term of what reaches the
+      // model is above the floor, so an empty list here means the folder already
+      // has that rule (a `!` line lets a file through it).
+      console.log(`No .aiignore rule is suggested for the ${reaching.length} binary file${plural(reaching.length)} that still reach${reaching.length === 1 ? 'es' : ''} the model: the rules that would hold them back are already in .aiignore.`);
+    }
+  } else {
+    console.log('No suggestions yet.');
+  }
 } else {
   for (const suggestion of report.suggestedAiignore) {
     console.log(suggestion);
@@ -385,7 +445,7 @@ if (report.suggestedAiignore.length === 0) {
   if (holdsBack.length > 0 && alreadyBlocked.length === 0 && holdsBack.length === effects.length && report.suggestedRulesChangeTheScore === true) {
     const count = report.suggestedAiignore.length;
     console.log(
-      `${count} rule${plural(count)} would change what reaches the model by ${report.suggestedRulesPoints >= 0 ? '+' : ''}${report.suggestedRulesPoints} points at strength ${strength.level}.`
+      `${count} rule${plural(count)} would change what reaches the model by ${points(report.suggestedRulesPoints)} at strength ${strength.level}.`
     );
   } else {
     if (holdsBack.length > 0) {
@@ -395,7 +455,7 @@ if (report.suggestedAiignore.length === 0) {
       const subject = `${rules} rule${plural(rules)} above would hold back ${files} file${plural(files)} that reach${files === 1 ? 'es' : ''} the model today`;
       console.log(
         report.suggestedRulesChangeTheScore === true
-          ? `${subject} and change what reaches the model by ${report.suggestedRulesPoints >= 0 ? '+' : ''}${report.suggestedRulesPoints} points at strength ${strength.level}.`
+          ? `${subject} and change what reaches the model by ${points(report.suggestedRulesPoints)} at strength ${strength.level}.`
           : `${subject}; what reaches the model stays at ${report.effectiveScore}/100.`
       );
     }
@@ -413,13 +473,21 @@ if (writeResult) {
   console.log('');
   console.log('.aiignore:');
   const relative = path.relative(cwd, writeResult.path) || '.aiignore';
+  const withheld = writeResult.withheld || [];
+  const coveredCount = withheld.filter(([, why]) => why === 'covered').length;
+  const releasedCount = withheld.filter(([, why]) => why === 'released').length;
   if (writeResult.added.length === 0) {
     // 2026-11-25: the report now filters rules the folder already has, so the
     // old test on report.suggestedAiignore would say "nothing to suggest" even
     // when the file is exactly what covered them. Count the existing rules.
-    console.log(writeResult.existingRules > 0
-      ? `${relative} already covers every suggestion.`
-      : 'Nothing to suggest for this directory.');
+    // Since 0.9.1 the rules already in the file can also cover a suggestion
+    // without being the same line (`*.key` for `server.key`), and a `!` line
+    // can stand in the way of one; both are listed below.
+    console.log(releasedCount > 0
+      ? `Nothing ${writeResult.dryRun ? 'would be' : 'was'} added to ${relative}.`
+      : writeResult.existingRules > 0
+        ? `${relative} already covers every suggestion.`
+        : 'Nothing to suggest for this directory.');
   } else if (writeResult.dryRun) {
     console.log(`Would add ${writeResult.added.length} rule(s) to ${relative} (dry run, nothing written).`);
   } else if (writeResult.created) {
@@ -427,25 +495,52 @@ if (writeResult) {
   } else {
     console.log(`Added ${writeResult.added.length} rule(s) to ${relative}.`);
   }
+  // Since 0.9.1: say which suggestions were left out, and why. Each is named
+  // on the line of its reason, at most five; any more are counted, and the
+  // list is complete in `write.withheld`.
+  const notAdded = writeResult.dryRun ? 'would not be added' : 'not added';
+  const named = (why) => {
+    const shown = withheld.filter(([, reason]) => reason === why).slice(0, WITHHELD_NAMES_SHOWN).map(([rule]) => rule);
+    const rest = withheld.filter(([, reason]) => reason === why).length - shown.length;
+    return `${shown.join(', ')}${rest > 0 ? `, and ${rest} more in \`write.withheld\` in the --json output` : ''}`;
+  };
+  for (const line of [
+    coveredCount > 0
+      ? `${coveredCount} suggestion${plural(coveredCount)} ${coveredCount === 1 ? 'is' : 'are'} already covered by a rule in ${relative}; ${notAdded}: ${named('covered')}.`
+      : null,
+    releasedCount > 0
+      ? `${releasedCount} suggestion${plural(releasedCount)} ${releasedCount === 1 ? 'matches' : 'match'} a file that a \`!\` rule in ${relative} lets through; ${notAdded}: ${named('released')}.`
+      : null
+  ]) {
+    if (line !== null) console.log(line);
+  }
   // Why the number stays is read from the same three classes as the lines
   // under the suggestions, one clause per class that is present. One blanket
   // clause for a mix said "the strength already blocks those files" in a
   // folder where the user's own `*.key` held back two of the three rules.
-  if (writeResult.added.length > 0 && report.suggestedRulesChangeTheScore !== true) {
-    const files = report.suggestionEffects.newlyBlockedFiles;
+  // Since 0.9.1 the classes are read for the rules that were added: the ones
+  // the file already covers are not written, so they are not "they".
+  const added = writeResult.added;
+  const written = classesOf(effects.filter((effect) => added.includes(effect.rule)));
+  if (added.length > 0 && report.suggestedRulesChangeTheScore !== true) {
+    // The files the rules that were added hold back, each counted once. The
+    // count over every suggested rule also counted the files behind
+    // suggestions that were left out: `server.key` next to `!server.key` made
+    // the line say two files where the one rule added holds back one.
+    const heldBackToday = new Set(report.blockedDetails.map((item) => item.path));
+    const files = collected.entries.filter((entry) => {
+      const portable = entry.relativePath.split(path.sep).join('/');
+      if (heldBackToday.has(portable)) return false;
+      return added.some((rule) => evaluateAiignore([rule], portable).blocked === true);
+    }).length;
     const clauses = [];
-    if (holdsBack.length > 0) {
-      clauses.push(`the ${files} file${plural(files)} they ${writeResult.dryRun ? 'would hold' : 'hold'} back cost no points`);
+    if (written.holdsBack.length > 0) {
+      clauses.push(`the ${files} file${plural(files)} they ${writeResult.dryRun ? 'would hold' : 'hold'} back cost${files === 1 ? 's' : ''} no points`);
     }
-    if (alreadyBlocked.length > 0) {
-      clauses.push(alreadyBlocked.length === effects.length
+    if (written.alreadyBlocked.length > 0) {
+      clauses.push(written.alreadyBlocked.length === added.length
         ? 'the strength already blocks those files'
-        : `the strength already blocks the files ${alreadyBlocked.length} of the rules above ${matches(alreadyBlocked.length)}`);
-    }
-    if (coveredByRule.length > 0) {
-      clauses.push(coveredByRule.length === effects.length
-        ? 'a rule already in .aiignore blocks those files'
-        : `${coveredByRule.length} of the rules above ${matches(coveredByRule.length)} only files a rule already in .aiignore blocks`);
+        : `the strength already blocks the files ${written.alreadyBlocked.length} of the rules above ${matches(written.alreadyBlocked.length)}`);
     }
     console.log(`They do not change the score at strength ${strength.level}${clauses.length > 0 ? `: ${clauses.join(', and ')}` : ''}.`);
   }

@@ -13,7 +13,7 @@ result for the model. Everything is local: no network, no API key, no upload.
 | | |
 | --- | --- |
 | DeepSeek Harness | `>= 0.2.0` — the version that ships `sidebarRightTabs`; declared as `engines.dsh` in `package.json` and in every market-index entry, so an older Harness refuses the install instead of half-loading it |
-| Node.js | `>= 18` — the Host half uses `node:test` and `structuredClone` |
+| Node.js | `>= 22` — the `ai-context-doctor` package it depends on requires it; the Host half uses `node:test` and `structuredClone` |
 | Permissions | none. No network, no API key, no telemetry; it reads the workspace and writes `.aiignore` and `.aiignore.policy.json` |
 
 Without a sidebar service the same button opens the panel as a floating card,
