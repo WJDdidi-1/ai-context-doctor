@@ -405,13 +405,22 @@ if (report.suggestedAiignore.length === 0) {
     // why, instead of a bare "No suggestions yet". The blocked paths are the
     // ones the strength or the folder's rules already hold back.
     const heldBack = new Set(report.blockedDetails.map((item) => item.path));
-    const reachingBytes = collected.entries
-      .filter((entry) => entry.binary === true && !heldBack.has(entry.relativePath))
-      .reduce((sum, entry) => sum + entry.size, 0);
+    const reaching = collected.entries.filter((entry) => entry.binary === true && !heldBack.has(entry.relativePath));
+    const reachingBytes = reaching.reduce((sum, entry) => sum + entry.size, 0);
+    // The binary term of what reaches the model, from the same arithmetic the
+    // scan uses to decide whether a rule is worth suggesting.
+    const reachingLost = (report.effectiveBreakdown.find((item) => item.id === 'binary') || { lost: 0 }).lost;
     console.log(`Binary payloads cost ${binaryLost} of 20 points of AI Context Health.`);
-    console.log(reachingBytes === 0
-      ? 'No .aiignore rule would change anything: every binary file is already held back, and that score describes the repository\'s own files — only removing them from the repository raises it.'
-      : 'No .aiignore rule is worth writing for it: the binary files that still reach the model are under 1% of the bytes, too little to move what reaches the model.');
+    if (reachingBytes === 0) {
+      console.log('No .aiignore rule would change anything: every binary file is already held back, and that score describes the repository\'s own files — only removing them from the repository raises it.');
+    } else if (reachingLost === 0) {
+      console.log('No .aiignore rule is worth writing for it: the binary files that still reach the model are under 1% of the bytes that reach the model, too little to move what reaches the model.');
+    } else {
+      // The scan suggests a rule whenever the binary term of what reaches the
+      // model is above the floor, so an empty list here means the folder already
+      // has that rule (a `!` line lets a file through it).
+      console.log(`No .aiignore rule is suggested for the ${reaching.length} binary file${plural(reaching.length)} that still reach${reaching.length === 1 ? 'es' : ''} the model: the rules that would hold them back are already in .aiignore.`);
+    }
   } else {
     console.log('No suggestions yet.');
   }

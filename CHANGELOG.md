@@ -11,13 +11,15 @@ threshold changes.
 - **Binary payloads that reach the model get a suggested rule.** A repository
   of images lost the full 20 points for the binary term and was told
   `No suggestions yet.` The scan now suggests one rule per extension for the
-  binary files that reach the model today (`*.png`), only where their bytes
-  are at least the term's floor share of the scanned bytes (1 %), at most
-  three. The rule keeps those bytes from the model and raises "What reaches
-  the model"; AI Context Health does not move, because it describes the
-  repository's own files. When every binary file is already held back by the
-  strength, no rule is suggested and the screen says so instead of
-  `No suggestions yet.`
+  binary files that reach the model today (`*.png`), at most three, largest
+  first: an extension whose rule alone takes the binary share of what reaches
+  the model down to the term's floor (1 %), or, when none does that alone,
+  the extensions together when together they are over the floor. The rule
+  keeps those bytes from the model and raises "What reaches the model"; AI
+  Context Health does not move, because it describes the repository's own
+  files. When no rule is suggested, the screen says which reason applies:
+  every binary file is already held back, the ones still reaching the model
+  are under the floor, or the rule for them is already in `.aiignore`.
 - **`--explain` no longer calls a binary file an ordinary source file.** It
   says the file is counted in the binary payloads term, and for one that
   reaches the model what holding it back with a rule would change. For a file
