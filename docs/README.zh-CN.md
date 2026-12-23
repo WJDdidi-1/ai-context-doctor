@@ -61,7 +61,7 @@ Run this before asking your coding agent to inspect a larger repo.
 
 ## 在真实仓库上
 
-2026-12-21 在 [`vuejs/core`](https://github.com/vuejs/core)（`f6d7e14`）的浅克隆上运行本版本的真实输出，中间几段略去：
+2026-12-23 在 [`vuejs/core`](https://github.com/vuejs/core)（`f6d7e14`）的浅克隆上运行本版本的真实输出，中间几段略去：
 
 ```text
 AI Context Doctor
@@ -75,9 +75,9 @@ AI Context Health: 83/100
   Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
 Status: Binary files dominate what reaches the model
 Where the points go:
-  context noise          - -3.9 / 60
-  binary payloads        -  -13 / 20
-  actionable rules       -    0 / 15
+  context noise          -3.9 / 60
+  binary payloads         -13 / 20
+  actionable rules          0 / 15
 
 What reaches the model: 87/100
   the current strength plus .aiignore rules · strength 3 (Balanced) · 6.39 MB of 6.58 MB let through
@@ -87,14 +87,16 @@ Blocked from the model:
 …
 Suggested .aiignore:
 pnpm-lock.yaml
+*.png
 
-At strength 3 the strength already blocks these files: writing them changes nothing that reaches the model.
+1 rule above would hold back 2 files that reach the model today and change what reaches the model by +13 points at strength 3.
+At strength 3 the strength already blocks the files 1 of the rules above matches: writing it changes nothing that reaches the model.
 
 Next step:
 Run this before asking your coding agent to inspect a larger repo.
 ```
 
-同一个构建还跑了 40 个知名公开仓库（TypeScript/JavaScript、Python、Go、Rust、Java、C），版本与 0.8.0 研究完全相同。80 次扫描没有一次失败。单次耗时 0.05 秒到 4.02 秒，中位数 0.165 秒（直接用 `node` 启动；0.8.0 的耗时是经 `npx` 测的，两者不可比）。
+0.9.0 构建还跑了 40 个知名公开仓库（TypeScript/JavaScript、Python、Go、Rust、Java、C），版本与 0.8.0 研究完全相同。80 次扫描没有一次失败。单次耗时 0.05 秒到 4.02 秒，中位数 0.165 秒（直接用 `node` 启动；0.8.0 的耗时是经 `npx` 测的，两者不可比）。
 
 | 40 个公开仓库 | 最低 | 中位数 | 最高 |
 | --- | --- | --- | --- |
@@ -104,7 +106,7 @@ Run this before asking your coding agent to inspect a larger repo.
 
 健康分数现在由噪音和可行动的问题决定，不再由体积决定。在 0.8.0 里，这 40 个仓库扣掉的分数有 58.0 % 来自总体积、24.3 % 来自文件数；现在体积不扣分，只作为不计分的 `Size` 行打印出来，因为 agent 读的是仓库的一个子集，仓库大不等于仓库不好。40 个仓库扣掉的分数现在是噪音 155.8、二进制 368.4、可行动规则 0；正好 100 分的有 10 个。
 
-`--write` 会把建议的规则写进 `.aiignore`。在其中 5 个仓库上，对比工具写入这个文件之前和之后（`What reaches the model`；静态扫描估计值，不是 agent 实际读到的东西）：
+`--write` 会把建议的规则写进 `.aiignore`。在其中 5 个仓库上，对比 0.9.0 构建写入这个文件之前和之后（`What reaches the model`；静态扫描估计值，不是 agent 实际读到的东西）：
 
 | 仓库 | 默认强度：之前 → 之后 | 强度 `Off`（只靠规则）：之前 → 之后 | `Off` 下放行的 KB：之前 → 之后 |
 | --- | --- | --- | --- |
@@ -114,7 +116,7 @@ Run this before asking your coding agent to inspect a larger repo.
 | `golang/go` | 95 → 95 | 96 → 96 | 137,894 → 137,857 |
 | `psf/requests` | 80 → 80 | 80 → 80 | 4,347 → 4,333 |
 
-在默认强度下规则不改变任何东西，上面输出的最后一行就是这么说的：强度本身已经把那些文件挡住了。规则起作用的地方是强度 `Off`，那时 `.aiignore` 是唯一的过滤器，分数最多变了 29 分。名为 `build/`、`dist/` 或 `coverage/` 的目录不再仅凭名字被当作生成产物：从 0.9.0 起，里面的文件要有证据才算，手写源码永远不会被挡。
+用 0.9.0 的规则（全是噪音规则）时，默认强度下分数没有变化：强度本身已经把那些文件挡住了。（上面那段输出来自 0.9.1，它还建议了 `*.png`；这条规则在默认强度下确实会改变到达模型的内容。）规则起作用的地方是强度 `Off`，那时 `.aiignore` 是唯一的过滤器，分数最多变了 29 分。名为 `build/`、`dist/` 或 `coverage/` 的目录不再仅凭名字被当作生成产物：从 0.9.0 起，里面的文件要有证据才算，手写源码永远不会被挡。
 
 方法、全部 40 行数据，以及过程中遇到的摩擦点和误判，见[公开仓库研究](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-21-public-repo-study.md)（英文）。
 

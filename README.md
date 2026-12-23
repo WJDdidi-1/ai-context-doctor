@@ -59,7 +59,7 @@ Run this before asking your coding agent to inspect a larger repo.
 
 ## On real repositories
 
-Real output of this version on a shallow clone of [`vuejs/core`](https://github.com/vuejs/core) at `f6d7e14` (2026-12-21), with the sections in between cut:
+Real output of this version on a shallow clone of [`vuejs/core`](https://github.com/vuejs/core) at `f6d7e14`, recorded 2026-12-23, with the sections in between cut:
 
 ```text
 AI Context Doctor
@@ -73,9 +73,9 @@ AI Context Health: 83/100
   Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
 Status: Binary files dominate what reaches the model
 Where the points go:
-  context noise          - -3.9 / 60
-  binary payloads        -  -13 / 20
-  actionable rules       -    0 / 15
+  context noise          -3.9 / 60
+  binary payloads         -13 / 20
+  actionable rules          0 / 15
 
 What reaches the model: 87/100
   the current strength plus .aiignore rules · strength 3 (Balanced) · 6.39 MB of 6.58 MB let through
@@ -85,14 +85,16 @@ Blocked from the model:
 …
 Suggested .aiignore:
 pnpm-lock.yaml
+*.png
 
-At strength 3 the strength already blocks these files: writing them changes nothing that reaches the model.
+1 rule above would hold back 2 files that reach the model today and change what reaches the model by +13 points at strength 3.
+At strength 3 the strength already blocks the files 1 of the rules above matches: writing it changes nothing that reaches the model.
 
 Next step:
 Run this before asking your coding agent to inspect a larger repo.
 ```
 
-The same build ran on 40 well-known public repositories (TypeScript/JavaScript, Python, Go, Rust, Java, C), the same commits as the 0.8.0 study. None of the 80 scans failed. A run took 0.05 s to 4.02 s, median 0.165 s, started with `node` directly (the 0.8.0 timings went through `npx`, so they are not comparable).
+The 0.9.0 build ran on 40 well-known public repositories (TypeScript/JavaScript, Python, Go, Rust, Java, C), the same commits as the 0.8.0 study. None of the 80 scans failed. A run took 0.05 s to 4.02 s, median 0.165 s, started with `node` directly (the 0.8.0 timings went through `npx`, so they are not comparable).
 
 | Over 40 public repositories | Min | Median | Max |
 | --- | --- | --- | --- |
@@ -102,7 +104,7 @@ The same build ran on 40 well-known public repositories (TypeScript/JavaScript, 
 
 The health score is driven by noise and actionable problems, not by size. In 0.8.0, 58.0 % of all lost points on these repositories came from sheer volume and 24.3 % from file count; size now costs nothing and is printed as an unscored `Size` line, because an agent reads a subset of a repository and a big repository is not a bad one. Over the 40 repositories the lost points are now 155.8 for noise and 368.4 for binaries, 0 for actionable rules; 10 repositories score exactly 100.
 
-`--write` adds the suggested rules to `.aiignore`. On five of the repositories, before and after the tool wrote that file (`What reaches the model`; a static-scan estimate, not what an agent actually reads):
+`--write` adds the suggested rules to `.aiignore`. On five of the repositories, before and after the 0.9.0 build wrote that file (`What reaches the model`; a static-scan estimate, not what an agent actually reads):
 
 | Repository | Default strength: before → after | Strength `Off` (rules only): before → after | KB let through at `Off`: before → after |
 | --- | --- | --- | --- |
@@ -112,7 +114,7 @@ The health score is driven by noise and actionable problems, not by size. In 0.8
 | `golang/go` | 95 → 95 | 96 → 96 | 137,894 → 137,857 |
 | `psf/requests` | 80 → 80 | 80 → 80 | 4,347 → 4,333 |
 
-At the default strength the rules change nothing, as the last line of the output above says: the strength already holds those files back. They do their work at strength `Off`, where `.aiignore` is the only filter, and there they moved the score by up to 29 points. A directory called `build/`, `dist/` or `coverage/` is no longer treated as generated output by its name alone: since 0.9.0 a file there needs evidence, and hand-written source is never held back.
+With the 0.9.0 rules, all of them noise rules, the default strength changed nothing: the strength already holds those files back. (The output above is from 0.9.1, which also suggests `*.png`; that rule does change what reaches the model at the default strength.) They do their work at strength `Off`, where `.aiignore` is the only filter, and there they moved the score by up to 29 points. A directory called `build/`, `dist/` or `coverage/` is no longer treated as generated output by its name alone: since 0.9.0 a file there needs evidence, and hand-written source is never held back.
 
 Method, all 40 rows, the friction points and the mis-categorisations found on the way are in [the public repository study](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-21-public-repo-study.md).
 
