@@ -1,4 +1,4 @@
-## Unreleased
+## 0.38.3
 
 - **The guard, the conversation report and the file tree classify with the
   scan's evidence**, through the new `evidenceForPath` export of
@@ -20,7 +20,7 @@
   normalised once, where the path enters the report; the rules are unchanged.
 - **Depends on `ai-context-doctor` `^0.9.0`** (was `^0.7.2`), so an install
   gets the core 0.9 Windows path handling and the evidence-aware classifier
-  the entries above are written against; the lockfile resolves 0.9.0. The
+  the entries above are written against; the lockfile resolves 0.9.1. The
   core needs Node 22 or later, so this package now asks for the same: the
   README row and `engines.node` say `>=22` (were `>=18`, which described an
   install whose dependency asks for more). The lockfile's own `version` now matches `package.json` (it had
@@ -30,6 +30,7 @@
   they rely on the directory alone; `test/evidence.test.mjs` checks the plugin
   and the CLI against the same repository.
 
+## 0.38.2
 
 - **Docs only.** The README still described the Protection card as showing a
   `before → after` pair. 0.38.0 removed that pair: the card shows one number,
