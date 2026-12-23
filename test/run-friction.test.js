@@ -195,7 +195,7 @@ test('--write does not append a file name that a directory rule already covers',
   assert.deepEqual(plan.added, ['package-lock.json']);
   assert.deepEqual(plan.withheld, [['client.key', 'covered'], ['server.key', 'covered']]);
   const screen = run([dir, '--write'], dir).stdout;
-  assert.match(screen, /^2 suggestions are already covered by a rule in \.aiignore; not added\.$/m);
+  assert.match(screen, /^2 suggestions are already covered by a rule in \.aiignore; not added: client\.key, server\.key\.$/m);
   assert.equal(fs.readFileSync(path.join(dir, '.aiignore'), 'utf8'), 'tests/certs/\npackage-lock.json\n');
 });
 
@@ -205,7 +205,7 @@ test('a file a `!` rule lets through is not covered, and --write does not add a 
   assert.deepEqual(plan.added, ['package-lock.json']);
   assert.deepEqual(plan.withheld, [['client.key', 'covered'], ['server.key', 'released']]);
   const screen = run([dir, '--write', '--dry-run'], dir).stdout;
-  assert.match(screen, /1 suggestion matches a file that a `!` rule in \.aiignore lets through; would not be added\./);
+  assert.match(screen, /^1 suggestion matches a file that a `!` rule in \.aiignore lets through; would not be added: server\.key\.$/m);
 });
 
 test('an anchored rule covers the root only; a suggestion for a deeper file is still added', (t) => {

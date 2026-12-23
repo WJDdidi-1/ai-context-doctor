@@ -21,6 +21,9 @@ const KNOWN_FLAGS = ['--json', '--write', '--dry-run', '--help', '--version', '-
 // `null` for an empty directory; `scoreBreakdown[].id` is `noise` or `binary`.
 const SCHEMA_VERSION = 2;
 
+// How many left-out suggestions the default `--write` text names per reason.
+const WITHHELD_NAMES_SHOWN = 5;
+
 const unknownFlag = args.find((arg) => arg.startsWith('--') && !KNOWN_FLAGS.includes(arg));
 
 if (unknownFlag) {
@@ -491,14 +494,21 @@ if (writeResult) {
   } else {
     console.log(`Added ${writeResult.added.length} rule(s) to ${relative}.`);
   }
-  // Since 0.9.1: say which suggestions were left out, and why.
+  // Since 0.9.1: say which suggestions were left out, and why. Each is named
+  // on the line of its reason, at most five; any more are counted, and the
+  // list is complete in `write.withheld`.
   const notAdded = writeResult.dryRun ? 'would not be added' : 'not added';
+  const named = (why) => {
+    const shown = withheld.filter(([, reason]) => reason === why).slice(0, WITHHELD_NAMES_SHOWN).map(([rule]) => rule);
+    const rest = withheld.filter(([, reason]) => reason === why).length - shown.length;
+    return `${shown.join(', ')}${rest > 0 ? `, and ${rest} more in \`write.withheld\` in the --json output` : ''}`;
+  };
   for (const line of [
     coveredCount > 0
-      ? `${coveredCount} suggestion${plural(coveredCount)} ${coveredCount === 1 ? 'is' : 'are'} already covered by a rule in ${relative}; ${notAdded}.`
+      ? `${coveredCount} suggestion${plural(coveredCount)} ${coveredCount === 1 ? 'is' : 'are'} already covered by a rule in ${relative}; ${notAdded}: ${named('covered')}.`
       : null,
     releasedCount > 0
-      ? `${releasedCount} suggestion${plural(releasedCount)} ${releasedCount === 1 ? 'matches' : 'match'} a file that a \`!\` rule in ${relative} lets through; ${notAdded}.`
+      ? `${releasedCount} suggestion${plural(releasedCount)} ${releasedCount === 1 ? 'matches' : 'match'} a file that a \`!\` rule in ${relative} lets through; ${notAdded}: ${named('released')}.`
       : null
   ]) {
     if (line !== null) console.log(line);

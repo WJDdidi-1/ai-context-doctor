@@ -41,8 +41,9 @@ threshold changes.
   already in the file, decided per file with the ignore matcher (last match
   wins, `!`, `/` anchor, trailing `/`, `*` and `**`, case-sensitive), and
   when a `!` line lets one of them through on purpose. The other lines are
-  added as before and each left-out suggestion is named with its reason.
-  `--json --write` reports them as `write.withheld`.
+  added as before and each left-out suggestion is named with its reason
+  (five per reason in the text, any more counted; `--json --write` lists
+  them all as `write.withheld`).
 - **The Harness plugin depends on `ai-context-doctor` `^0.9.0`** (was
   `^0.7.2`), so an install gets the core 0.9 Windows path handling. The
   plugin's own version is unchanged here.

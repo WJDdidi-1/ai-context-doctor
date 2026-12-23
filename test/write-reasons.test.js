@@ -74,7 +74,7 @@ test('a mix of the strength and a rule already in .aiignore is reported as two c
     const reason = reasonLine(output);
     assert.ok(reason, `no reason line in:\n${output}`);
     assert.equal(reason, 'They do not change the score at strength 3: the strength already blocks those files.');
-    assert.match(output, /^2 suggestions are already covered by a rule in \.aiignore; (?:would not be|not) added\.$/m);
+    assert.match(output, /^2 suggestions are already covered by a rule in \.aiignore; (?:would not be|not) added: client\.key, server\.key\.$/m);
     assert.match(output, new RegExp(`^Would add 1 rule|^Added 1 rule`, 'm'));
   }
 });
@@ -89,7 +89,7 @@ test('when only a rule already in .aiignore holds the files back, nothing is wri
 
   const output = run(root, '--write', '--dry-run');
   assert.match(output, /^\.aiignore already covers every suggestion\.$/m);
-  assert.match(output, /^2 suggestions are already covered by a rule in \.aiignore; would not be added\.$/m);
+  assert.match(output, /^2 suggestions are already covered by a rule in \.aiignore; would not be added: client\.key, server\.key\.$/m);
   assert.doesNotMatch(output, /They do not change the score|strength already blocks/);
   assert.equal(fs.readFileSync(path.join(root, '.aiignore'), 'utf8'), '*.key\n', 'the dry run writes nothing');
 });

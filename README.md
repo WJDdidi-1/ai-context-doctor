@@ -236,7 +236,8 @@ not exist it is created with a two-line header. Since 0.9.1 a suggestion is
 also left out when the rules already in the file hold back every file it
 matches (`*.key` for `server.key`, `tests/certs/` for `client.pem`) or when a
 `!` line lets one of them through on purpose; the output names each one it
-left out and why.
+left out and why (five per reason; any more are counted, and the full list is
+in `write.withheld` with `--json`).
 
 `--write --dry-run` prints what would be added and writes nothing.
 
