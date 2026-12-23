@@ -14,10 +14,12 @@ threshold changes.
   binary files that reach the model today (`*.png`), at most three, largest
   first: an extension whose rule alone takes the binary share of what reaches
   the model down to the term's floor (1 %), or, when none does that alone,
-  the extensions together when together they are over the floor. The rule
-  keeps those bytes from the model and raises "What reaches the model"; AI
-  Context Health does not move, because it describes the repository's own
-  files. When no rule is suggested, the screen says which reason applies:
+  the extensions together when together they are over the floor. The
+  wildcard is suggested only when every scanned path it matches is a binary
+  file: next to a directory such as `source.png/`, which `*.png` also
+  matches, the binary files are named by path instead. The rule keeps those
+  bytes from the model and raises "What reaches the model"; AI Context
+  Health does not move, because it describes the repository's own files. When no rule is suggested, the screen says which reason applies:
   every binary file is already held back, the ones still reaching the model
   are under the floor, or the rule for them is already in `.aiignore`.
 - **`--explain` no longer calls a binary file an ordinary source file.** It
