@@ -19,6 +19,10 @@ No install, no login, no API key, nothing uploaded. It only reads file names, si
 
 ## What it looks like
 
+![Terminal recording: ai-context-doctor 0.9.1 scans a clone of jqlang/jq, then explains the one file it blocks](https://raw.githubusercontent.com/WJDdidi-1/ai-context-doctor/main/docs/assets/terminal-demo.gif)
+
+A real terminal recording of the published `ai-context-doctor@0.9.1`, run through `npx` on an unmodified clone of [`jqlang/jq`](https://github.com/jqlang/jq) at `9ec6309`: one scan, then `--explain` on the one file it holds back. Nothing in the output was edited, and [`docs/assets/terminal-demo.tape`](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/assets/terminal-demo.tape) reproduces it. The scores are a static-scan estimate, not what an agent actually reads.
+
 Real output of `node bin/ai-context-doctor.js ./demo-ai-context-noise-repo`, run from a clean checkout of this repository:
 
 ```text
