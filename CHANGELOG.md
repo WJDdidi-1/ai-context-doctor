@@ -2,6 +2,29 @@
 
 Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.org/).
 
+## 0.9.2
+
+One defect in `--write`, recorded in section 11 of the public-repository
+study when it was rerun with 0.9.1. No score formula, weight or threshold
+changes.
+
+- **`--write` no longer holds back hand-written source for a generated file.**
+  The suggested rule for a file under `generated/` or `__generated__/` was its
+  bare name (`doc.go`, `page.tsx`, `__init__.py`, `README.md`). A bare name is
+  an ignore pattern that matches at any depth, so once written it held back
+  every file of that name: the study recorded 1,037 `doc.go` in
+  kubernetes/kubernetes, 4,022 `page.tsx` in vercel/next.js and 498
+  `__init__.py` in pytorch/pytorch that the scan itself lets through. The
+  plain scan was never affected, only what `--write` put into `.aiignore`. The
+  report now suggests one rule per generated directory, with its path
+  (`pkg/generated/`, `/generated/` at the root of the scanned directory,
+  `src/__generated__/`), which covers exactly the files the scan holds back.
+  A caller of `classifyPath` gets the anchored path of the one file
+  (`/pkg/generated/doc.go`), which is also what the plugin's file tree
+  offers. A generated directory is still taken as a whole: a file written by
+  hand and put there is held back with the rest, as the scan always has.
+  Lockfiles, `.env*`, `*.log` and the binary rules are suggested as before.
+
 ## 0.9.1
 
 First-run friction found on 2026-12-21 (the study of four public
