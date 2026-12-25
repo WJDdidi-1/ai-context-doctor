@@ -2,6 +2,49 @@
 
 Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.org/).
 
+## 0.9.3
+
+One blind spot in the report, the last item of the first-run friction list
+found on 2026-12-21. No score formula, weight or threshold changes: on the 40
+public repositories every health and "what reaches the model" score is the one
+0.9.2 gives.
+
+- **Large `.svg` and `.eps` files are reported, and still not scored.** An
+  SVG or EPS is text, so it is neither a binary payload (bytes an LLM cannot
+  read as text) nor context noise, and until 0.9.2 the report said nothing
+  about a 900 KB one-line export while `--explain` called it an ordinary
+  source file. When at least one over 64 KB reaches the model at this
+  strength, the report has one line,
+  `Text-format image payloads over 64 KB: 16 files (4.13 MB) · not scored`,
+  and `textImagePayloads.list` in the `--json` output names the files.
+  `--explain` calls the file a text-format image payload, says it is not
+  scored, and names the strength from which the size limit holds it back;
+  `--json --explain` adds `kind: "text-image"` and a `textImage` object. The
+  decision is by name and size only; the file is not opened.
+- **Not changed.** These files are in no term: AI Context Health, what
+  reaches the model, the noise estimate and the status line are as before,
+  and `--write` suggests no rule for them. Counting them as binary would hit
+  every front-end repository full of hand-written icons, and counting them as
+  noise would be a new weight with nothing measured behind it. Under 64 KB a
+  file is still an ordinary file. One the strength or a rule already holds
+  back is not listed a second time, and an export under `generated/` is
+  generated output as before.
+- **Why 64 KB, strictly over.** It is the size limit of the strictest
+  strength, so a file over it is held back from strength 5 on. In the 40
+  repositories 1,193 of the 1,317 tracked SVG files are under 16 KB, and
+  that is where the icon sets are (the largest of eslint's 56 is 14.2 KB, of
+  django's 36 is 8.6 KB); 50 are over 64 KB, in 12 repositories, and hold
+  70 % of the SVG bytes. The line shows in those 12: 49 files, 10.9 MB. The
+  50th is over 1 MB and already held back. 22 of the 49 are exports in the
+  flat form, one line or with an embedded raster; the other 27 are diagrams,
+  two SVG fonts and illustrations of 70 KB to 590 KB.
+- **Known limits.** The noise estimate still counts these bytes as useful
+  source, since they are not noise. A diagram written by hand is listed like
+  an export, by its size alone. `.svgz` is not in the list of binary
+  extensions either (`gz` is, `svgz` is not), so it is still an ordinary file
+  that costs nothing; adding it there would move the binary term. The Harness
+  plugin's panel does not show the line yet.
+
 ## 0.9.2
 
 One defect in `--write`, recorded in section 11 of the public-repository

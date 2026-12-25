@@ -6,7 +6,7 @@ const path = require('path');
 const packageInfo = require('../package.json');
 const { explainPath, formatBytes, writeAiignore, parseRules, readPolicy, levelFor } = require('../lib');
 // One walk feeds both the report and `--write` (it needs every scanned path).
-const { collectFiles, buildReportFrom } = require('../lib/scan');
+const { collectFiles, buildReportFrom, formatLimit } = require('../lib/scan');
 const { evaluateAiignore } = require('../lib/aiignore');
 
 const args = process.argv.slice(2);
@@ -171,7 +171,8 @@ function printTable(items, emptyMessage) {
 function printExplanation(result) {
   const category = result.category === null
     ? result.kind === 'review' ? 'none (review hint, not scored as noise)'
-      : result.kind === 'binary' ? 'binary payloads (scored as a share of bytes; not context noise)' : 'none (not context noise)'
+      : result.kind === 'binary' ? 'binary payloads (scored as a share of bytes; not context noise)'
+        : result.kind === 'text-image' ? 'none (text-format image payload; not scored)' : 'none (not context noise)'
     : result.category;
 
   console.log('AI Context Doctor — explain');
@@ -193,6 +194,13 @@ function printExplanation(result) {
     console.log(heldBackPoints > 0
       ? `A .aiignore rule that held it back would change what reaches the model by +${heldBackPoints} points (${effectiveScore}/100 -> ${effectiveScoreIfHeldBack}/100); AI Context Health stays at ${healthScore}/100, because it describes the repository's own files.`
       : `A .aiignore rule that held it back would not change what reaches the model (${effectiveScore}/100), and no rule changes AI Context Health (${healthScore}/100), because it describes the repository's own files.`);
+  } else if (result.blocked !== true && result.kind === 'text-image') {
+    // Text, so it is in no term (0.9.3). Until 0.9.2 this said "ordinary
+    // source file", which left a 900 KB export looking like a 2 KB source
+    // file. A rule keeps the bytes from the model and moves no number, and the
+    // scan suggests none: hand-written icons have the same extensions.
+    const { healthScore } = result.scoreImpact;
+    console.log(`Score impact: none — it is not scored: it reaches the model today (what reaches the model ${effectiveScore}/100), and no .aiignore rule would change either score (health ${healthScore}/100).`);
   } else if (result.blocked !== true) {
     console.log(`Score impact: none — it already reaches the model today (effective score ${effectiveScore}/100).`);
   } else if (points > 0) {
@@ -201,6 +209,12 @@ function printExplanation(result) {
     console.log(`Score impact: allowing it would raise what reaches the model by ${Math.abs(points)} points (${effectiveScore}/100 -> ${effectiveScoreIfAllowed}/100).`);
   } else {
     console.log(`Score impact: allowing it would not change what reaches the model (${effectiveScore}/100).`);
+  }
+  if (result.kind === 'text-image' && result.textImage !== null && result.textImage.heldBackFromLevel !== null) {
+    // The size limits are the strengths' own: this names the first one that
+    // keeps the file out, with its limit.
+    const from = levelFor(result.textImage.heldBackFromLevel);
+    console.log(`Held back from strength ${from.level} (${from.label}) on, for its size (over ${formatBytes(from.maxBytes)}).`);
   }
 }
 
@@ -362,6 +376,13 @@ if (report.largeFiles.files > 0) {
   // points. Whether it reaches the model is the strength's size limit at work.
   console.log('');
   console.log(`Large files over 1 MB: ${report.largeFiles.files} (${formatBytes(report.largeFiles.bytes)}) · not noise, not scored`);
+}
+if (report.textImagePayloads.files > 0) {
+  // Text, so not a binary payload; an image, so not ordinary source: in no
+  // term. Printed only when there is one, like the two lines around it.
+  const { files, bytes, overBytes } = report.textImagePayloads;
+  console.log('');
+  console.log(`Text-format image payloads over ${formatLimit(overBytes)}: ${files} file${files === 1 ? '' : 's'} (${formatBytes(bytes)}) · not scored · the list is \`textImagePayloads.list\` in the --json output.`);
 }
 if (report.unknownOutput.files > 0) {
   console.log('');

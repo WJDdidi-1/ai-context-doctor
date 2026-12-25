@@ -131,6 +131,7 @@ Method, all 40 rows, the friction points and the mis-categorisations found on th
 | `Size: … not scored` | Bytes and file counts, for information only. |
 | `What reaches the model` | The same arithmetic after `.aiignore` rules and the chosen strength are applied, plus how many bytes they let through. |
 | `Blocked from the model` | Up to five blocked files, each with its category and the rule or strength cutoff that decided it. More than five are counted on the next line; the full list is `blockedDetails` in the `--json` output. |
+| `Text-format image payloads over 64 KB` | Since 0.9.3, and only when there is one: `.svg` and `.eps` files over 64 KB (strictly) that reach the model at this strength. Text, so not binary payloads; images, so not noise either. Reported, never scored, and no rule is suggested for them. The files are `textImagePayloads.list` in the `--json` output. |
 | `Where the points go` | The terms behind the health score, so a low number is explainable instead of mysterious. |
 | `Status:` | The largest non-zero term in words. `Fixable noise found` and `Binary files dominate what reaches the model` only once that term has lost at least half its ceiling; below it, `A little fixable noise found` or `A few binary files reach the model`. It never says noise when the noise term is 0, and under 64 KB or 5 files it says `Too little to judge`. |
 | `Top context waste` | The five biggest offenders with the reason each was flagged. |
@@ -211,6 +212,16 @@ matched. An unblocked path says `Verdict: not blocked`. An unknown path is an
 error with exit code 2, not a silent "not blocked". Add `--json` to get the same
 explanation as an object; a released path keeps `blocked: false` because it
 still reaches the model, while `rule` names the `!` line that kept it.
+
+A `.svg` or `.eps` over 64 KB is neither an ordinary source file nor a binary
+payload: it is text, so the model reads it as text, and a large export is a
+large read. Since 0.9.3 `--explain` calls it a text-format image payload, says
+it is not scored, and names the strength from which the size limit holds it
+back (`Held back from strength 4 (Strong) on, for its size (over 256.0 KB).`).
+It suggests no rule for it, because the same two extensions hold every
+hand-written icon; a line in `.aiignore` is yours to write, and it would move
+no score. `--json --explain` has `kind: "text-image"` and a `textImage` object
+for it.
 
 ### Run the example
 
@@ -310,7 +321,7 @@ if (report.schemaVersion !== 2) {
 
 `npm test` verifies the contract from the published artifact, not just this checkout: it runs `npm pack`, installs the tarball into an empty directory, and asserts both the report and its error payload start with `schemaVersion: 2`. Another test reads this section, so the documented number cannot drift from the number the CLI emits.
 
-Returns `schemaVersion`, `repo`, `scannedFiles`, `scannedBytes`, `healthScore`, `status`, `noisePercent`, `usefulPercent`, `topNoise`, `scoreBreakdown` (the terms behind the health score: `noise`, `binary`, `actionable`), `scoreLost`, `effectiveScore`, `effectiveScoreWithoutRules`, `rulesChangeTheScore`, `suggestedRulesChangeTheScore`, `suggestedRulesPoints`, `actionableRules`, `effectiveBreakdown`, `effectiveLost`, `blockedBytes`, `blockedFiles`, `allowedBytes`, `allowedFiles`, `largestBytes`, `binaryBytes`, `size`, `largeFiles`, `unknownOutput`, `gitMetadata`, `blocked`, `blockedDetails` (alias `blockedReasons`: one entry per blocked path with its `rule`, `matchedRule`, `category`, `level`, `levelLabel`, `blockedBy`, `source`, and `levelReason` / `limitBytes` when the strength did it), `review`, `suggestedAiignore`, `suggestionEffects` (one entry per `suggestedAiignore` rule: how many files it matches, how many of those are blocked today, how many the strength alone blocks, and how many writing it would hold back), `tokenEstimate`, and `strength` / `strengthLabel` — the strength the scores were computed at, so two runs stay comparable. `size`, `largeFiles` and `unknownOutput` are reported, never scored: `unknownOutput` counts the files under a build directory that have no evidence either way. The text output lists up to five blocked files and points at `--json` for the rest. `suggestedRulesChangeTheScore` answers the question the suggestion list raises: would writing these rules move the number at this strength? At the default strength 3 noise rules usually do not — the strength already blocks those categories — while a rule for binary files that reach the model does, and the text output says which is the case instead of implying the file will help. `truncated: true` appears when a scan cap was hit.
+Returns `schemaVersion`, `repo`, `scannedFiles`, `scannedBytes`, `healthScore`, `status`, `noisePercent`, `usefulPercent`, `topNoise`, `scoreBreakdown` (the terms behind the health score: `noise`, `binary`, `actionable`), `scoreLost`, `effectiveScore`, `effectiveScoreWithoutRules`, `rulesChangeTheScore`, `suggestedRulesChangeTheScore`, `suggestedRulesPoints`, `actionableRules`, `effectiveBreakdown`, `effectiveLost`, `blockedBytes`, `blockedFiles`, `allowedBytes`, `allowedFiles`, `largestBytes`, `binaryBytes`, `size`, `largeFiles`, `unknownOutput`, `textImagePayloads`, `gitMetadata`, `blocked`, `blockedDetails` (alias `blockedReasons`: one entry per blocked path with its `rule`, `matchedRule`, `category`, `level`, `levelLabel`, `blockedBy`, `source`, and `levelReason` / `limitBytes` when the strength did it), `review`, `suggestedAiignore`, `suggestionEffects` (one entry per `suggestedAiignore` rule: how many files it matches, how many of those are blocked today, how many the strength alone blocks, and how many writing it would hold back), `tokenEstimate`, and `strength` / `strengthLabel` — the strength the scores were computed at, so two runs stay comparable. `size`, `largeFiles`, `unknownOutput` and `textImagePayloads` are reported, never scored: `unknownOutput` counts the files under a build directory that have no evidence either way, and `textImagePayloads` holds the `.svg` / `.eps` files strictly over `overBytes` that reach the model (`files` and `bytes` in total, `list` largest first). The text output lists up to five blocked files and points at `--json` for the rest. `suggestedRulesChangeTheScore` answers the question the suggestion list raises: would writing these rules move the number at this strength? At the default strength 3 noise rules usually do not — the strength already blocks those categories — while a rule for binary files that reach the model does, and the text output says which is the case instead of implying the file will help. `truncated: true` appears when a scan cap was hit.
 
 With `--write` it also carries a `write` object: `path`, `created`, `added`, `written`, `dryRun`; since 0.9.1 also `withheld`, the suggestions that were not appended and why (`covered` by a rule already in the file, `released` by a `!` line).
 
@@ -346,6 +357,7 @@ On a small repository with no git metadata — six source files, a `package-lock
   "size": {"files": 12, "bytes": 175438, "largestBytes": 29700, "largestPercent": 16.9},
   "largeFiles": {"files": 0, "bytes": 0},
   "unknownOutput": {"files": 1, "bytes": 1024},
+  "textImagePayloads": {"overBytes": 65536, "files": 0, "bytes": 0, "list": []},
   "gitMetadata": false,
   "blocked": [{"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "rule": null, "rules": [], "category": "lockfile", "categories": ["lockfile"], "level": 3, "levelLabel": "Balanced", "blockedBy": "level", "source": "level", "files": [{"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}]}, {"path": "dist/", "bytes": 2048, "reason": "generated build output", "rule": null, "rules": [], "category": "build", "categories": ["build"], "level": 3, "levelLabel": "Balanced", "blockedBy": "level", "source": "level", "files": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}]}],
   "blockedDetails": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}, {"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}],
@@ -359,7 +371,7 @@ On a small repository with no git metadata — six source files, a `package-lock
 }
 ```
 
-`healthScore` is 100 minus the terms in `scoreBreakdown`; `effectiveScore` is the same arithmetic after the strength and `.aiignore` were applied. `dist/app.js` is the one file under `unknownOutput`: it sits in a build directory and nothing says whether it is output, so it is listed and not scored.
+`healthScore` is 100 minus the terms in `scoreBreakdown`; `effectiveScore` is the same arithmetic after the strength and `.aiignore` were applied. `dist/app.js` is the one file under `unknownOutput`: it sits in a build directory and nothing says whether it is output, so it is listed and not scored. `textImagePayloads` is empty here: the logo is a PNG, which is a binary payload, and the repository has no `.svg` or `.eps` over 64 KB.
 
 If the path is not a readable directory, `--json` still prints a single JSON object — never a banner — and exits with code 1, so a CI step can parse the failure:
 
@@ -446,6 +458,7 @@ repository's own plugin is released with.
 - **Lockfiles:** 23 names in one list, among them `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `Cargo.lock`, `go.sum`, `Gemfile.lock`, `poetry.lock`, `uv.lock`, `composer.lock`, `Package.resolved`, `pubspec.lock` and `flake.lock`.
 - **Logs:** `*.log`
 - **Not noise:** a single file over 1 MB. It is listed as held back by the strength's size limit and costs no points.
+- **Not noise either:** a large `.svg` or `.eps`. Over 64 KB (strictly) and reaching the model, it is listed as a text-format image payload (`Text-format image payloads over 64 KB`), never scored and never given a rule, because the same extensions hold every hand-written icon. A file the strength or a rule already holds back is not listed again, and an export under `generated/` is generated output like any other file there.
 - **Review hints:** credential-shaped names that are not source or documentation (`.env*`, `secrets.env`, `credentials.json`, `*.pem`, `*.key`) and deployment scripts: a name whose first word is `deploy*`/`deployment*` or that has a word ending in `deploy` (`prod-deploy.sh`; a Kubernetes `typha-deployment.yaml` manifest is not one), with a script extension (`deploy.sh`, `deploy.py`), a configuration extension (`deploy.json`) or none (`bin/deploy`). Code that is not a script (`src/deployment.go`, `lib/deployer.ts`) and anything under a documentation directory never are. `.env.example` is recognised as a template and marked usually safe.
 - **Never walked:** `.git/`, `node_modules/`, `.venv/`, `venv/`, `__pycache__/`, `vendor/`
 

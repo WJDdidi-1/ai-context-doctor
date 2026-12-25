@@ -205,6 +205,13 @@ export interface Report {
   size: SizeInfo;
   largeFiles: { files: number; bytes: number };
   unknownOutput: { files: number; bytes: number };
+  /** Since 0.9.3, reported and never scored: the `.svg` / `.eps` files over `overBytes` that reach the model at this strength and under these rules. `files` is the count of `list`, which is largest first. */
+  textImagePayloads: {
+    overBytes: number;
+    files: number;
+    bytes: number;
+    list: Array<{ path: string; bytes: number }>;
+  };
   gitMetadata: boolean;
   blocked: BlockedGroup[];
   blockedDetails: BlockedDetail[];
@@ -236,10 +243,17 @@ export interface FoundPathExplanation {
   blocked: boolean;
   category: NoiseCategory | null;
   reason: string | null;
-  /** `binary` since 0.9.1: counted in the binary payloads term, not as context noise. */
-  kind: 'noise' | 'review' | 'binary' | 'ordinary';
+  /** `binary` since 0.9.1: counted in the binary payloads term, not as context noise. `text-image` since 0.9.3: an `.svg` / `.eps` over 64 KB, in no term. */
+  kind: 'noise' | 'review' | 'binary' | 'text-image' | 'ordinary';
   /** Since 0.9.1: whether the extension marks the file as binary. */
   binary: boolean;
+  /** Since 0.9.3: set when `kind` is `text-image`, null otherwise. `heldBackFromLevel` is the lowest strength whose size limit holds the file back, null when none does. */
+  textImage: {
+    extension: string;
+    overBytes: number;
+    heldBackFromLevel: LevelNumber | null;
+    heldBackFromLabel: string | null;
+  } | null;
   rule: BlockDecision | null;
   scoreImpact: {
     healthScore: number | null;
