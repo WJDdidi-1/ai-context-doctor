@@ -1,6 +1,6 @@
 # Public repository study: ai-context-doctor 0.8.0
 
-> Sections 1–9 describe 0.8.0. The eight defects of section 7 were fixed in 0.9.0 and the same 40 repositories were re-run (section 10), then once more with the published 0.9.1 (section 11).
+> Sections 1–9 describe 0.8.0. The eight defects of section 7 were fixed in 0.9.0 and the same 40 repositories were re-run (section 10), then once more with the published 0.9.1 (section 11) and again with the published 0.9.2 (section 12).
 
 Date: 2026-12-21. Package: `ai-context-doctor@0.8.0` from the npm registry (the published package, not a checkout). Machine: macOS (darwin 27.2.0, arm64), Node v24.15.0, npm 11.12.1, local disk.
 
@@ -240,5 +240,36 @@ The third kind is worth a look. The suggestion for `pkg/generated/doc.go` in kub
 | `psf/requests` | 6 | 80 → 100 | 80 → 80 | 4,347 → 3,635 |
 
 `AI Context Health` did not change in any run (54, 78, 99, 96 and 80 before and after), by design. This time the default strength moved on all five, which it never did in 0.9.0: the binary rules hold back files the strength lets through. At `Off` the largest gain is 34 points (`facebook/react`, 54 → 88). Part of the drop in bytes let through by vercel/next.js is not noise: its written file also contains `page.tsx` and `layout.tsx`, suggested for generated files, which hold back every file of that name.
+
+These are static-scan estimates, not what an agent actually reads.
+
+## 12. Rerun with the published 0.9.2 (2026-12-26)
+
+The same 40 repositories at the same commits as sections 3, 10 and 11, with `ai-context-doctor@0.9.2` from the npm registry through `npx`. 80 scans (text and `--json`), 0 non-zero exits, then a `--json --write --dry-run` on every clone and the five `--write` runs of section 5, on copies of the clones. Machine: macOS (darwin 27.3.1, arm64), Node v24.15.0, npm 11.12.1, local disk. 0.9.2 changed no weight or threshold; its one change is what `--write` suggests for a generated file, the finding at the end of section 11.
+
+| Over 40 public repositories | 0.9.1 (published) | 0.9.2 (published) |
+| --- | --- | --- |
+| `AI Context Health` (min / median / max) | 50 / 90.5 / 100 | 50 / 90.5 / 100 |
+| `What reaches the model` (min / median / max) | 80 / 94.0 / 100 | 80 / 94.0 / 100 |
+| Repositories at exactly 100 (`healthScore`) | 10 | 10 |
+| Lost points, noise / binaries / actionable rules | 155.8 / 368.4 / 0 | 155.8 / 368.4 / 0 |
+| Repositories where `--write` changes `What reaches the model` at the default strength | 26 of 40 | 26 of 40 |
+| Wall clock of a text run | 0.85 s to 5.65 s, median 1.09 s (`npx`) | 0.77 s to 4.76 s, median 0.92 s (`npx`) |
+
+The plain scan did not move. `healthScore`, `effectiveScore`, the status line and `noisePercent` are the same as with 0.9.1 in 40 of the 40 repositories, and so are the scanned bytes, the blocked files, the review list and the files listed as unsure (434 files, 7.7 MB over 12 repositories are still listed as unsure and not scored). The runs came out a little faster than in section 11 (mean 1.4 s against 1.5 s). 0.9.2 changed nothing in the scan, so read that as run-to-run variation, not as a speed-up.
+
+What changed is the third kind of rule in section 11. The 67 bare names that stood for a generated file are gone, in 5 repositories (babel/babel, kubernetes/kubernetes, microsoft/vscode, pytorch/pytorch, vercel/next.js), and 28 rules that name the generated directory with its path took their place (`pkg/generated/`, `test/e2e/relay-graphql-swc-single-project/queries/__generated__/`). Over the 40 repositories `--write` would add 397 rules instead of 436. Every other kind is as it was: 37 lockfiles, 53 extension wildcards, 5 `.env*`, 5 `*.log`, 29 single files by path, and 238 bare names that are not for a generated file (keys, certificates and other names from the review list).
+
+So the finding of section 11 is gone. `suggestionEffects` lists 295 rules with `newlyBlockedFiles` above 0, in 29 repositories. Written, they would hold back 2,512 files that the scan lets through today, 126.1 MB; with 0.9.1 it was 321 rules in 30 repositories and 12,006 files, 136.5 MB. Checked against `git ls-files` of each clone, none of the 2,512 is hand-written source: 1,975 are binary files (1,527 of them `*.png`) and 537 are keys (209 `.key`), certificates (145 `.pem`), `.env*` files, archives and such. The same check on the 0.9.1 rules finds 8,376 hand-written source files, 5,872 `.tsx`, 1,796 `.go`, 498 `.py` and 210 `.ts`; 4,022 `page.tsx` in vercel/next.js and 1,037 `doc.go` in kubernetes/kubernetes were the largest. The 28 directory rules hold back nothing new: the files in them are held back by the scan already.
+
+| Repository | Rules written | Default: before → after | `Off`: before → after | KB at `Off`: before → after |
+| --- | --- | --- | --- | --- |
+| `facebook/react` | 5 | 94 → 100 | 54 → 88 | 40,172 → 32,700 |
+| `vercel/next.js` | 23 | 80 → 88 | 78 → 84 | 162,083 → 142,869 |
+| `spring-projects/spring-boot` | 60 | 99 → 100 | 99 → 100 | 35,142 → 34,439 |
+| `golang/go` | 37 | 95 → 100 | 96 → 100 | 137,894 → 135,004 |
+| `psf/requests` | 6 | 80 → 100 | 80 → 80 | 4,347 → 3,635 |
+
+`AI Context Health` did not change in any run (54, 78, 99, 96 and 80 before and after), as in sections 5, 10 and 11. Four of the five are the same as in section 11. vercel/next.js writes 23 rules instead of 28: 13 bare names (`page.tsx`, `layout.tsx`, `.gitignore` among them) are replaced by 8 generated directories, so at `Off` it lets through 142,869 KB instead of 140,371 and the 4,022 `page.tsx` files stay in. Its score is the same as in section 11, 84 at `Off` and 88 at the default strength. The largest gain at `Off` is still 34 points (`facebook/react`, 54 → 88).
 
 These are static-scan estimates, not what an agent actually reads.
