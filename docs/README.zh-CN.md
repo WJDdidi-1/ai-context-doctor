@@ -133,6 +133,7 @@ Run this before asking your coding agent to inspect a larger repo.
 | `Size: … not scored` | 字节数和文件数，仅供参考。 |
 | `What reaches the model` | 应用 `.aiignore` 规则和当前力度之后，模型实际会看到的分数和字节数。 |
 | `Blocked from the model` | 最多列出五个被挡的文件，以及各自的类别和做出决定的规则或力度阈值。超过五个时在下一行给出数量；完整列表在 `--json` 输出的 `blockedDetails` 里。 |
+| `Text-format image payloads over 64 KB` | 从 0.9.3 起，仅在存在时出现：当前力度下会到达模型、严格大于 64 KB 的 `.svg` 和 `.eps` 文件。它们是文本，所以不算二进制载荷；是图片，所以也不算噪音。只报告、从不计分，也不会为它们建议规则。完整清单在 `--json` 输出的 `textImagePayloads.list` 里。 |
 | `Where the points go` | 分数背后的各个计分项，低分因此可以解释。 |
 | `Status:` | 把最大的非零计分项翻译成一句话。只有该项失分达到上限的一半，才用强措辞（`Fixable noise found`、`Binary files dominate what reaches the model`）；不到一半时用 `A little fixable noise found` 或 `A few binary files reach the model`。噪音项为 0 时绝不会说噪音；不满 64 KB 或不满 5 个文件时显示 `Too little to judge`。 |
 | `Top context waste` | 体积最大的五个噪音来源，以及各自被标出来的原因。 |
@@ -206,6 +207,8 @@ Score impact: allowing it would cost 4 points (78/100 -> 74/100).
 
 如果决定它的是 `.aiignore` 里的某一行，`Rule:` 会打印那一行，而不是力度。没被挡的路径会显示 `Verdict: not blocked`。未知路径会报错并以退出码 2 结束，不会悄悄说「没被挡」。加 `--json` 可以得到同样内容的结构化对象。
 
+严格大于 64 KB 的 `.svg` 或 `.eps` 既不是普通源码文件，也不是二进制载荷：它是文本，模型会把它当文本读，而一份很大的导出文件就是一次很大的读取。从 0.9.3 起，`--explain` 会把它叫作文本格式的图片载荷（text-format image payload），说明它不计分，并点名从哪一档力度起会被体积上限挡住（`Held back from strength 4 (Strong) on, for its size (over 256.0 KB).`）。它不会为此建议规则，因为同样这两个扩展名也承载着所有手写的图标；要不要往 `.aiignore` 里写一行由你决定，而且写了也不会改变任何分数。`--json --explain` 里对应 `kind: "text-image"` 和一个 `textImage` 对象。
+
 ### 运行示例
 
 [`examples/`](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/examples/README.md) 里有一个自包含的 `--explain` 演示。它会建一个临时仓库，用真实 CLI 跑两次——第一次没有 `.aiignore`，第二次加了一条规则——打印两个结论，然后删掉临时目录：
@@ -238,7 +241,7 @@ npx -y ai-context-doctor --write
 npx -y ai-context-doctor ./some-repo --json
 ```
 
-返回 `schemaVersion`、`repo`、`scannedFiles`、`scannedBytes`、`healthScore`、`status`、`noisePercent`、`usefulPercent`、`topNoise`、`scoreBreakdown`（健康分背后的计分项：`noise`、`binary`、`actionable`）、`scoreLost`、`effectiveScore`、`effectiveScoreWithoutRules`、`rulesChangeTheScore`、`suggestedRulesChangeTheScore`、`suggestedRulesPoints`、`actionableRules`、`effectiveBreakdown`、`effectiveLost`、`blockedBytes`、`blockedFiles`、`allowedBytes`、`allowedFiles`、`largestBytes`、`binaryBytes`、`size`、`largeFiles`、`unknownOutput`、`gitMetadata`、`blocked`、`blockedDetails`（别名 `blockedReasons`：逐文件一条，带 `rule`、`matchedRule`、`category`、`level`、`levelLabel`、`blockedBy`、`source`，因力度被挡时还有 `levelReason` / `limitBytes`）、`review`、`suggestedAiignore`、`suggestionEffects`（每条 `suggestedAiignore` 规则一项：它匹配多少文件、其中今天已拦住多少、仅靠力度就拦住多少、写入后会多拦住多少）、`tokenEstimate`，以及 `strength` / `strengthLabel`（这次评分用的力度，方便两次运行对比）。`size`、`largeFiles` 和 `unknownOutput` 只报告、不计分：`unknownOutput` 是构建目录下没有任何证据、说不清是不是产物的文件数。默认力度 3 下，噪音类的建议规则通常不会改变分数——力度本身已经挡住了那些类别——而针对到达模型的二进制文件的规则会改变分数；命令行会直接说出是哪种情况，而不是暗示这个文件有用。触发扫描上限时还会带 `truncated: true`。
+返回 `schemaVersion`、`repo`、`scannedFiles`、`scannedBytes`、`healthScore`、`status`、`noisePercent`、`usefulPercent`、`topNoise`、`scoreBreakdown`（健康分背后的计分项：`noise`、`binary`、`actionable`）、`scoreLost`、`effectiveScore`、`effectiveScoreWithoutRules`、`rulesChangeTheScore`、`suggestedRulesChangeTheScore`、`suggestedRulesPoints`、`actionableRules`、`effectiveBreakdown`、`effectiveLost`、`blockedBytes`、`blockedFiles`、`allowedBytes`、`allowedFiles`、`largestBytes`、`binaryBytes`、`size`、`largeFiles`、`unknownOutput`、`textImagePayloads`、`gitMetadata`、`blocked`、`blockedDetails`（别名 `blockedReasons`：逐文件一条，带 `rule`、`matchedRule`、`category`、`level`、`levelLabel`、`blockedBy`、`source`，因力度被挡时还有 `levelReason` / `limitBytes`）、`review`、`suggestedAiignore`、`suggestionEffects`（每条 `suggestedAiignore` 规则一项：它匹配多少文件、其中今天已拦住多少、仅靠力度就拦住多少、写入后会多拦住多少）、`tokenEstimate`，以及 `strength` / `strengthLabel`（这次评分用的力度，方便两次运行对比）。`size`、`largeFiles`、`unknownOutput` 和 `textImagePayloads` 只报告、不计分：`unknownOutput` 是构建目录下没有任何证据、说不清是不是产物的文件数；`textImagePayloads` 是严格大于 `overBytes` 且会到达模型的 `.svg` / `.eps` 文件（`files` 和 `bytes` 是总数，`list` 按体积从大到小）。默认力度 3 下，噪音类的建议规则通常不会改变分数——力度本身已经挡住了那些类别——而针对到达模型的二进制文件的规则会改变分数；命令行会直接说出是哪种情况，而不是暗示这个文件有用。触发扫描上限时还会带 `truncated: true`。
 
 `blocked` 里每个路径标签都带 `rule`（匹配到的规则文本，力度挡住时为 `null`）、`category`、`level` / `levelLabel` 和 `blockedBy`（`rule` 或 `level`），`files` 再列出该标签下的每个文件。这样一条 `dist/app.js` 记录能直接回答「哪条规则、哪一类、哪一档力度」。
 
@@ -276,6 +279,7 @@ npx -y ai-context-doctor ./some-repo --json
   "size": {"files": 12, "bytes": 175438, "largestBytes": 29700, "largestPercent": 16.9},
   "largeFiles": {"files": 0, "bytes": 0},
   "unknownOutput": {"files": 1, "bytes": 1024},
+  "textImagePayloads": {"overBytes": 65536, "files": 0, "bytes": 0, "list": []},
   "gitMetadata": false,
   "blocked": [{"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "rule": null, "rules": [], "category": "lockfile", "categories": ["lockfile"], "level": 3, "levelLabel": "Balanced", "blockedBy": "level", "source": "level", "files": [{"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}]}, {"path": "dist/", "bytes": 2048, "reason": "generated build output", "rule": null, "rules": [], "category": "build", "categories": ["build"], "level": 3, "levelLabel": "Balanced", "blockedBy": "level", "source": "level", "files": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}]}],
   "blockedDetails": [{"path": "dist/app.min.js", "bytes": 2048, "reason": "generated build output", "category": "build", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}, {"path": "package-lock.json", "bytes": 2840, "reason": "lockfile", "category": "lockfile", "rule": null, "matchedRule": null, "blockedBy": "level", "source": "level", "level": 3, "levelLabel": "Balanced", "levelReason": "category"}],
@@ -289,7 +293,7 @@ npx -y ai-context-doctor ./some-repo --json
 }
 ```
 
-`healthScore` 是 100 减去 `scoreBreakdown` 里的各项；`effectiveScore` 是套用力度和 `.aiignore` 之后的同一套算式。`dist/app.js` 就是 `unknownOutput` 里那一个文件：它在构建目录里，但没有任何证据说明它是不是产物，所以只列出来、不计分。
+`healthScore` 是 100 减去 `scoreBreakdown` 里的各项；`effectiveScore` 是套用力度和 `.aiignore` 之后的同一套算式。`dist/app.js` 就是 `unknownOutput` 里那一个文件：它在构建目录里，但没有任何证据说明它是不是产物，所以只列出来、不计分。`textImagePayloads` 在这里是空的：logo 是 PNG，属于二进制载荷，而且这个仓库里没有严格大于 64 KB 的 `.svg` 或 `.eps`。
 
 如果传入的路径不是可读目录，`--json` 只会输出一个 JSON 对象（不会先打印横幅），并以退出码 1 结束，CI 可以直接解析失败原因：
 
@@ -338,6 +342,7 @@ dsh plugin --profile web add dsh-aiignore
 - **Lockfile**：一份清单里的 23 个名字，包括 `package-lock.json`、`pnpm-lock.yaml`、`yarn.lock`、`Cargo.lock`、`go.sum`、`Gemfile.lock`、`poetry.lock`、`uv.lock`、`composer.lock`、`Package.resolved`、`pubspec.lock`、`flake.lock`。
 - **日志**：`*.log`
 - **不算噪音**：超过 1 MB 的单个文件。它只被列为「被力度的体积上限挡住」，不扣分。
+- **也不算噪音**：很大的 `.svg` 或 `.eps`。严格大于 64 KB 且会到达模型时，它被列为文本格式的图片载荷（`Text-format image payloads over 64 KB`），从不计分，也不会得到规则，因为同样的扩展名也承载着所有手写的图标。已被力度或规则挡住的文件不会重复列出；`generated/` 目录下的导出文件和其他文件一样，算生成产物。
 - **需要检查**：不像源码也不像文档、但名字像凭证的文件（`.env*`、`secrets.env`、`credentials.json`、`*.pem`、`*.key`），以及部署脚本：名字的第一个词是 `deploy*`/`deployment*`，或者有一个词以 `deploy` 结尾（`prod-deploy.sh`；Kubernetes 的 `typha-deployment.yaml` 清单不算），扩展名是脚本类（`deploy.sh`、`deploy.py`）或配置类（`deploy.json`），或者没有扩展名（`bin/deploy`）。不是脚本的代码（`src/deployment.go`、`lib/deployer.ts`）和文档目录下的任何文件永远不算。`.env.example` 会被识别成模板，标记为通常可以分享。
 - **不遍历**：`.git/`、`node_modules/`、`.venv/`、`venv/`、`__pycache__/`、`vendor/`
 

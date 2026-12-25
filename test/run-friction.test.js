@@ -126,13 +126,16 @@ test('a 504-byte PNG in a tiny repository still costs the full term, and the rul
   assert.equal(explainOf(dir, 'LOGO.PNG').kind, 'binary');
 });
 
-test('a text vector is not a binary payload and is not scored', (t) => {
+test('a text vector is not a binary payload: since 0.9.3 it is reported as a text-format image payload, and still not scored', (t) => {
   const dir = fixture(t, { 'src/app.js': text(50 * KB), 'ext/logo.svg': `<svg>${text(420 * KB)}`, 'img/a.eps': `%!PS\n${text(116 * KB)}` });
   const report = reportOf(dir);
   assert.equal(report.binaryBytes, 0);
   assert.equal(report.healthScore, 100);
   assert.deepEqual(report.suggestedAiignore, []);
-  assert.equal(explainOf(dir, 'ext/logo.svg').kind, 'ordinary');
+  // Both files are over 64 KB and reach the model, so the report lists them;
+  // that line costs no points and suggests no rule (test/text-image-payloads.test.js).
+  assert.equal(report.textImagePayloads.files, 2);
+  assert.equal(explainOf(dir, 'ext/logo.svg').kind, 'text-image');
 });
 
 function logsFixture(t, count) {
