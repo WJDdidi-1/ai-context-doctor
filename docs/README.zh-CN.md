@@ -19,6 +19,10 @@ npx -y ai-context-doctor
 
 ## 跑起来是什么样
 
+![终端录屏：ai-context-doctor 0.9.1 扫描 jqlang/jq 的克隆，再解释它拦下的那个文件](https://raw.githubusercontent.com/WJDdidi-1/ai-context-doctor/main/docs/assets/terminal-demo.gif)
+
+这是在 [`jqlang/jq`](https://github.com/jqlang/jq)（`9ec6309`）的未改动克隆上，用 `npx` 运行已发布的 `ai-context-doctor@0.9.1` 的真实终端录屏：先扫描一次，再用 `--explain` 解释它拦下的那一个文件。输出没有任何改动，[`docs/assets/terminal-demo.tape`](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/assets/terminal-demo.tape) 可以重放这段录制。分数是静态扫描的估计值，不是 agent 实际读到的内容。
+
 下面是本仓库干净 checkout 里运行 `node bin/ai-context-doctor.js ./demo-ai-context-noise-repo` 的真实输出：
 
 ```text
