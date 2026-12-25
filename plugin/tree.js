@@ -110,7 +110,11 @@ function describe({ root, relative, type, bytes, rules, state }) {
     if (files.length > 0 && output.length === verdicts.length) {
       badge = 'noise';
       reason = output[0].noise.reason;
-      classified = { suggestion: `${relative}/` };
+      // A folder judged by the `generated` name is anchored when it sits at the
+      // root: a bare `generated/` is an ignore pattern that matches such a
+      // folder at any depth, and the report suggests `/generated/` for it.
+      const generated = output.every((item) => item.noise.reason === 'generated file');
+      classified = { suggestion: `${generated && relative.includes('/') === false ? '/' : ''}${relative}/` };
     }
   }
   if (classified.noise !== undefined) {

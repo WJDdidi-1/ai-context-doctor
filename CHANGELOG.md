@@ -2,6 +2,40 @@
 
 Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.org/).
 
+## 0.9.2
+
+One defect in `--write`, recorded in section 11 of the public-repository
+study when it was rerun with 0.9.1. No score formula, weight or threshold
+changes.
+
+- **`--write` no longer holds back hand-written source for a generated file.**
+  The suggested rule for a file under `generated/` or `__generated__/` was its
+  bare name (`doc.go`, `page.tsx`, `__init__.py`, `README.md`). A bare name is
+  an ignore pattern that matches at any depth, so once written it held back
+  every file of that name: the study recorded 1,037 `doc.go` in
+  kubernetes/kubernetes, 4,022 `page.tsx` in vercel/next.js and 498
+  `__init__.py` in pytorch/pytorch that the scan itself lets through. The
+  plain scan was never affected, only what `--write` put into `.aiignore`. The
+  report now suggests one rule per generated directory, with its path
+  (`pkg/generated/`, `/generated/` at the root of the scanned directory,
+  `src/__generated__/`). In the fixtures this was checked on, that rule holds
+  back the generated files and nothing else, where the bare name also reached
+  the hand-written files of that name. A caller of `classifyPath` gets the
+  anchored path of the one file (`/pkg/generated/doc.go`), which is also what
+  the plugin's file tree offers for a file; for the directory itself the tree
+  offers the same rule as the report (until now a bare `generated/` for one at
+  the root). A generated directory is still taken as a whole: a file written
+  by hand and put there is held back with the rest, as the scan always has.
+  Lockfiles, `.env*`, `*.log` and the binary rules are suggested as before.
+- **Not changed, and worth knowing: the ignore matcher does not escape a
+  rule.** For a directory whose name starts with `!` (`!neg/generated/`) the
+  written line is read as a negation, and for a path segment with `?` in it
+  (`q?/generated/`) the rule does not match its own file. In both cases the
+  generated file is still held back, by the strength rather than by the rule.
+  The rules that name single binary files by path have had the same limit.
+  This release neither widens nor fixes it; `test/write-generated-rule-scope.test.js`
+  pins the current behaviour.
+
 ## 0.9.1
 
 First-run friction found on 2026-12-21 (the study of four public
