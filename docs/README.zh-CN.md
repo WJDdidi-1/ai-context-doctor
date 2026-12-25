@@ -96,7 +96,7 @@ Next step:
 Run this before asking your coding agent to inspect a larger repo.
 ```
 
-0.9.0 构建还跑了 40 个知名公开仓库（TypeScript/JavaScript、Python、Go、Rust、Java、C），版本与 0.8.0 研究完全相同。80 次扫描没有一次失败。单次耗时 0.05 秒到 4.02 秒，中位数 0.165 秒（直接用 `node` 启动；0.8.0 的耗时是经 `npx` 测的，两者不可比）。
+已发布的 0.9.1 也跑了 40 个知名公开仓库（TypeScript/JavaScript、Python、Go、Rust、Java、C），版本与 0.8.0、0.9.0 两次研究完全相同。80 次扫描没有一次失败。单次耗时 0.85 秒到 5.65 秒，中位数 1.09 秒（经 `npx` 运行，含启动时间；与 0.8.0 的测法相同）。
 
 | 40 个公开仓库 | 最低 | 中位数 | 最高 |
 | --- | --- | --- | --- |
@@ -106,17 +106,17 @@ Run this before asking your coding agent to inspect a larger repo.
 
 健康分数现在由噪音和可行动的问题决定，不再由体积决定。在 0.8.0 里，这 40 个仓库扣掉的分数有 58.0 % 来自总体积、24.3 % 来自文件数；现在体积不扣分，只作为不计分的 `Size` 行打印出来，因为 agent 读的是仓库的一个子集，仓库大不等于仓库不好。40 个仓库扣掉的分数现在是噪音 155.8、二进制 368.4、可行动规则 0；正好 100 分的有 10 个。
 
-`--write` 会把建议的规则写进 `.aiignore`。在其中 5 个仓库上，对比 0.9.0 构建写入这个文件之前和之后（`What reaches the model`；静态扫描估计值，不是 agent 实际读到的东西）：
+`--write` 会把建议的规则写进 `.aiignore`。在其中 5 个仓库上，对比已发布的 0.9.1 写入这个文件之前和之后（`What reaches the model`；静态扫描估计值，不是 agent 实际读到的东西）：
 
 | 仓库 | 默认强度：之前 → 之后 | 强度 `Off`（只靠规则）：之前 → 之后 | `Off` 下放行的 KB：之前 → 之后 |
 | --- | --- | --- | --- |
-| `facebook/react` | 94 → 94 | 54 → 83 | 40,172 → 33,606 |
-| `vercel/next.js` | 80 → 80 | 78 → 80 | 162,083 → 156,393 |
-| `spring-projects/spring-boot` | 99 → 99 | 99 → 99 | 35,142 → 34,836 |
-| `golang/go` | 95 → 95 | 96 → 96 | 137,894 → 137,857 |
-| `psf/requests` | 80 → 80 | 80 → 80 | 4,347 → 4,333 |
+| `facebook/react` | 94 → 100 | 54 → 88 | 40,172 → 32,700 |
+| `vercel/next.js` | 80 → 88 | 78 → 84 | 162,083 → 140,371 |
+| `spring-projects/spring-boot` | 99 → 100 | 99 → 100 | 35,142 → 34,439 |
+| `golang/go` | 95 → 100 | 96 → 100 | 137,894 → 135,004 |
+| `psf/requests` | 80 → 100 | 80 → 80 | 4,347 → 3,635 |
 
-用 0.9.0 的规则（全是噪音规则）时，默认强度下分数没有变化：强度本身已经把那些文件挡住了。（上面那段输出来自 0.9.1，它还建议了 `*.png`；这条规则在默认强度下确实会改变到达模型的内容。）规则起作用的地方是强度 `Off`，那时 `.aiignore` 是唯一的过滤器，分数最多变了 29 分。名为 `build/`、`dist/` 或 `coverage/` 的目录不再仅凭名字被当作生成产物：从 0.9.0 起，里面的文件要有证据才算，手写源码永远不会被挡。
+0.9.0 的建议全是噪音规则，在那 40 个仓库上 `--write` 在默认强度下都没有改变分数：强度本身已经把那些文件挡住了。0.9.1 还会为到达模型的二进制文件建议规则，比如 `*.png`，这条规则在默认强度下确实会改变分数：`--write` 试运行（dry run）在 40 个仓库中的 26 个上改变了 `What reaches the model`，最多 20 分，上面 5 个都变了。规则起作用的地方还有强度 `Off`，那时 `.aiignore` 是唯一的过滤器，分数最多变了 34 分。名为 `build/`、`dist/` 或 `coverage/` 的目录不再仅凭名字被当作生成产物：从 0.9.0 起，里面的文件要有证据才算，手写源码永远不会被挡。
 
 方法、全部 40 行数据，以及过程中遇到的摩擦点和误判，见[公开仓库研究](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-21-public-repo-study.md)（英文）。
 
@@ -234,7 +234,7 @@ npx -y ai-context-doctor --write
 npx -y ai-context-doctor ./some-repo --json
 ```
 
-返回 `schemaVersion`、`repo`、`scannedFiles`、`scannedBytes`、`healthScore`、`status`、`noisePercent`、`usefulPercent`、`topNoise`、`scoreBreakdown`（健康分背后的计分项：`noise`、`binary`、`actionable`）、`scoreLost`、`effectiveScore`、`effectiveScoreWithoutRules`、`rulesChangeTheScore`、`suggestedRulesChangeTheScore`、`suggestedRulesPoints`、`actionableRules`、`effectiveBreakdown`、`effectiveLost`、`blockedBytes`、`blockedFiles`、`allowedBytes`、`allowedFiles`、`largestBytes`、`binaryBytes`、`size`、`largeFiles`、`unknownOutput`、`gitMetadata`、`blocked`、`blockedDetails`（别名 `blockedReasons`：逐文件一条，带 `rule`、`matchedRule`、`category`、`level`、`levelLabel`、`blockedBy`、`source`，因力度被挡时还有 `levelReason` / `limitBytes`）、`review`、`suggestedAiignore`、`suggestionEffects`（每条 `suggestedAiignore` 规则一项：它匹配多少文件、其中今天已拦住多少、仅靠力度就拦住多少、写入后会多拦住多少）、`tokenEstimate`，以及 `strength` / `strengthLabel`（这次评分用的力度，方便两次运行对比）。`size`、`largeFiles` 和 `unknownOutput` 只报告、不计分：`unknownOutput` 是构建目录下没有任何证据、说不清是不是产物的文件数。默认力度 3 下写建议规则通常不会改变分数——力度本身已经挡住了那些类别——命令行会直接说出来，而不是暗示这个文件有用。触发扫描上限时还会带 `truncated: true`。
+返回 `schemaVersion`、`repo`、`scannedFiles`、`scannedBytes`、`healthScore`、`status`、`noisePercent`、`usefulPercent`、`topNoise`、`scoreBreakdown`（健康分背后的计分项：`noise`、`binary`、`actionable`）、`scoreLost`、`effectiveScore`、`effectiveScoreWithoutRules`、`rulesChangeTheScore`、`suggestedRulesChangeTheScore`、`suggestedRulesPoints`、`actionableRules`、`effectiveBreakdown`、`effectiveLost`、`blockedBytes`、`blockedFiles`、`allowedBytes`、`allowedFiles`、`largestBytes`、`binaryBytes`、`size`、`largeFiles`、`unknownOutput`、`gitMetadata`、`blocked`、`blockedDetails`（别名 `blockedReasons`：逐文件一条，带 `rule`、`matchedRule`、`category`、`level`、`levelLabel`、`blockedBy`、`source`，因力度被挡时还有 `levelReason` / `limitBytes`）、`review`、`suggestedAiignore`、`suggestionEffects`（每条 `suggestedAiignore` 规则一项：它匹配多少文件、其中今天已拦住多少、仅靠力度就拦住多少、写入后会多拦住多少）、`tokenEstimate`，以及 `strength` / `strengthLabel`（这次评分用的力度，方便两次运行对比）。`size`、`largeFiles` 和 `unknownOutput` 只报告、不计分：`unknownOutput` 是构建目录下没有任何证据、说不清是不是产物的文件数。默认力度 3 下，噪音类的建议规则通常不会改变分数——力度本身已经挡住了那些类别——而针对到达模型的二进制文件的规则会改变分数；命令行会直接说出是哪种情况，而不是暗示这个文件有用。触发扫描上限时还会带 `truncated: true`。
 
 `blocked` 里每个路径标签都带 `rule`（匹配到的规则文本，力度挡住时为 `null`）、`category`、`level` / `levelLabel` 和 `blockedBy`（`rule` 或 `level`），`files` 再列出该标签下的每个文件。这样一条 `dist/app.js` 记录能直接回答「哪条规则、哪一类、哪一档力度」。
 
@@ -385,7 +385,7 @@ npx -y ai-context-doctor --json > context-report.json
 然后在 CI 步骤里检查 `healthScore`、`status` 或 `blockedBytes`。
 
 **写了建议规则，分数没变，是 bug 吗？**
-不是。`healthScore` 是看文件名和大小的体积启发式，写 `.aiignore` 规则不会改变它。默认力度 3 下，力度本身已经挡住了其中大部分类别，所以 `suggestedRulesChangeTheScore` 常常是 `false`。`--json` 会回答：在当前力度下写出这些建议，是否会改变实际到达模型的分数：
+不是。`healthScore` 是看文件名和大小的体积启发式，写 `.aiignore` 规则不会改变它。默认力度 3 下，力度本身已经挡住了噪音类别，所以对噪音规则 `suggestedRulesChangeTheScore` 是 `false`；针对到达模型的二进制文件的规则会让它变成 `true`。`--json` 会回答：在当前力度下写出这些建议，是否会改变实际到达模型的分数：
 
 ```bash
 npx -y ai-context-doctor --json
