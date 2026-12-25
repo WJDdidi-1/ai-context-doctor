@@ -123,3 +123,31 @@ test('the rules that were right in 0.9.1 keep their shape', (t) => {
   // A lockfile of that name is a lockfile wherever it sits.
   assert.equal(evaluateAiignore(parseRules('package-lock.json'), 'docs/package-lock.json').blocked, true);
 });
+
+// Known limitation, pinned (B-024, 0.9.2). The ignore matcher takes a leading
+// `!` for a negation and does not escape the other pattern characters, so the
+// rule written for a generated directory under such a name does not hold its
+// file back: the strength does it alone. Changing that is a change to the
+// rule syntax (lib/aiignore.js), not to what is suggested; whoever makes it
+// gets failed tests here and updates them with the matcher.
+for (const [name, generated] of [
+  ['a directory named `!neg`', '!neg/generated/doc.go'],
+  ['a directory named `q?`', 'q?/generated/doc.go']
+]) {
+  test(`known limitation: the rule written for ${name} does not hold its own file back`, (t) => {
+    const dir = fixture(t, { [generated]: text(400), 'cmd/kubelet/doc.go': text(400), 'src/app.js': text(2000) });
+    const plan = JSON.parse(run(['--json', '--write', '--dry-run', dir], dir)).write;
+    assert.deepEqual(plan.added, [`${generated.slice(0, generated.lastIndexOf('/'))}/`]);
+    run(['--write', dir], dir);
+    const rules = parseRules(fs.readFileSync(path.join(dir, '.aiignore'), 'utf8'));
+    assert.equal(rules.size, 1);
+    assert.equal(evaluateAiignore(rules, generated).blocked, false);
+    // The file is still held back, by the strength rather than by the rule.
+    const explained = JSON.parse(run(['--json', '--explain', generated, dir], dir));
+    assert.equal(explained.blocked, true);
+    assert.equal(explained.rule.source, 'strength');
+    // The rule holds back nothing else either.
+    assert.equal(evaluateAiignore(rules, 'cmd/kubelet/doc.go').blocked, false);
+    assert.equal(evaluateAiignore(rules, 'src/app.js').blocked, false);
+  });
+}
