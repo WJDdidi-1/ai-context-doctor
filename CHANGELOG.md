@@ -14,9 +14,10 @@ public repositories every health and "what reaches the model" score is the one
   read as text) nor context noise, and until 0.9.2 the report said nothing
   about a 900 KB one-line export while `--explain` called it an ordinary
   source file. When at least one over 64 KB reaches the model at this
-  strength, the report has one line,
-  `Text-format image payloads over 64 KB: 16 files (4.13 MB) · not scored`,
-  and `textImagePayloads.list` in the `--json` output names the files.
+  strength, the report has one line, here as fastapi/fastapi prints it:
+
+  ``Text-format image payloads over 64 KB: 16 files (4.13 MB) · not scored · the full list is `textImagePayloads.list` in the --json output.``
+
   `--explain` calls the file a text-format image payload, says it is not
   scored, and names the strength from which the size limit holds it back;
   `--json --explain` adds `kind: "text-image"` and a `textImage` object. The
@@ -42,8 +43,12 @@ public repositories every health and "what reaches the model" score is the one
   source, since they are not noise. A diagram written by hand is listed like
   an export, by its size alone. `.svgz` is not in the list of binary
   extensions either (`gz` is, `svgz` is not), so it is still an ordinary file
-  that costs nothing; adding it there would move the binary term. The Harness
-  plugin's panel does not show the line yet.
+  that costs nothing; adding it there would move the binary term. At
+  strength `Off` an over-limit file under `generated/` or a noise directory
+  (`dist/logo.svg` that git reports as ignored) does reach the model and is
+  counted in the line, but `--explain` still calls it generated output or
+  noise first, without the text-format image wording. The Harness plugin's
+  panel does not show the line yet.
 
 ## 0.9.2
 

@@ -382,7 +382,7 @@ if (report.textImagePayloads.files > 0) {
   // term. Printed only when there is one, like the two lines around it.
   const { files, bytes, overBytes } = report.textImagePayloads;
   console.log('');
-  console.log(`Text-format image payloads over ${formatLimit(overBytes)}: ${files} file${files === 1 ? '' : 's'} (${formatBytes(bytes)}) · not scored · the list is \`textImagePayloads.list\` in the --json output.`);
+  console.log(`Text-format image payloads over ${formatLimit(overBytes)}: ${files} file${files === 1 ? '' : 's'} (${formatBytes(bytes)}) · not scored · the full list is \`textImagePayloads.list\` in the --json output.`);
 }
 if (report.unknownOutput.files > 0) {
   console.log('');

@@ -133,7 +133,7 @@ Run this before asking your coding agent to inspect a larger repo.
 | `Size: … not scored` | 字节数和文件数，仅供参考。 |
 | `What reaches the model` | 应用 `.aiignore` 规则和当前力度之后，模型实际会看到的分数和字节数。 |
 | `Blocked from the model` | 最多列出五个被挡的文件，以及各自的类别和做出决定的规则或力度阈值。超过五个时在下一行给出数量；完整列表在 `--json` 输出的 `blockedDetails` 里。 |
-| `Text-format image payloads over 64 KB` | 从 0.9.3 起，仅在存在时出现：当前力度下会到达模型、严格大于 64 KB 的 `.svg` 和 `.eps` 文件。它们是文本，所以不算二进制载荷；是图片，所以也不算噪音。只报告、从不计分，也不会为它们建议规则。文件清单在 `--json` 输出的 `textImagePayloads.list` 里。 |
+| `Text-format image payloads over 64 KB` | 从 0.9.3 起，仅在存在时出现：当前力度下会到达模型、严格大于 64 KB 的 `.svg` 和 `.eps` 文件。它们是文本，所以不算二进制载荷；是图片，所以也不算噪音。只报告、从不计分，也不会为它们建议规则。完整清单在 `--json` 输出的 `textImagePayloads.list` 里。 |
 | `Where the points go` | 分数背后的各个计分项，低分因此可以解释。 |
 | `Status:` | 把最大的非零计分项翻译成一句话。只有该项失分达到上限的一半，才用强措辞（`Fixable noise found`、`Binary files dominate what reaches the model`）；不到一半时用 `A little fixable noise found` 或 `A few binary files reach the model`。噪音项为 0 时绝不会说噪音；不满 64 KB 或不满 5 个文件时显示 `Too little to judge`。 |
 | `Top context waste` | 体积最大的五个噪音来源，以及各自被标出来的原因。 |

@@ -54,7 +54,7 @@ const reportOf = (dir, extra = []) => JSON.parse(run([...extra, '--json', dir], 
 const explainOf = (dir, file) => JSON.parse(run([dir, '--json', '--explain', file], dir).stdout);
 const explainText = (dir, file) => run([dir, '--explain', file], dir).stdout;
 const line = (count, bytes) => new RegExp(
-  `^Text-format image payloads over 64 KB: ${count} file${count === 1 ? '' : 's'} \\(${formatBytes(bytes).replace('.', '\\.')}\\) · not scored · the list is \`textImagePayloads\\.list\` in the --json output\\.$`,
+  `^Text-format image payloads over 64 KB: ${count} file${count === 1 ? '' : 's'} \\(${formatBytes(bytes).replace('.', '\\.')}\\) · not scored · the full list is \`textImagePayloads\\.list\` in the --json output\\.$`,
   'm'
 );
 const payloads = {
@@ -209,6 +209,12 @@ test('an export under generated/ is generated output first: held back by the str
   // the model, and is then a payload that reaches it.
   fs.writeFileSync(path.join(dir, '.aiignore.policy.json'), JSON.stringify({ level: 1 }));
   assert.deepEqual(reportOf(dir).textImagePayloads.list, [{ path: 'generated/logo.svg', bytes: 300 * KB }]);
+  // `--explain` still says generated output first, not text-format image.
+  const atOff = explainOf(dir, 'generated/logo.svg');
+  assert.equal(atOff.verdict, 'not blocked');
+  assert.equal(atOff.kind, 'noise');
+  assert.equal(atOff.textImage, null);
+  assert.equal(atOff.reason, 'generated file');
 });
 
 test('a file the strength already holds back is not reported a second time', (t) => {
