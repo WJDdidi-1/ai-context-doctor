@@ -4,8 +4,8 @@ Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.
 
 ## 0.9.3
 
-One blind spot in the report, the last item of the first-run friction list
-found on 2026-12-21. No score formula, weight or threshold changes: on the 40
+One blind spot in the report, left open on purpose when the first-run friction
+was fixed in 0.9.1. No score formula, weight or threshold changes: on the 40
 public repositories every health and "what reaches the model" score is the one
 0.9.2 gives.
 
@@ -25,7 +25,7 @@ public repositories every health and "what reaches the model" score is the one
   reaches the model, the noise estimate and the status line are as before,
   and `--write` suggests no rule for them. Counting them as binary would hit
   every front-end repository full of hand-written icons, and counting them as
-  noise would be a new weight with nothing measured behind it. Under 64 KB a
+  noise would be a new weight with nothing measured behind it. Up to 64 KB a
   file is still an ordinary file. One the strength or a rule already holds
   back is not listed a second time, and an export under `generated/` is
   generated output as before.
