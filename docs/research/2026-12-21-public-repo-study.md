@@ -1,6 +1,6 @@
 # Public repository study: ai-context-doctor 0.8.0
 
-> Sections 1–9 describe 0.8.0. The eight defects of section 7 were fixed in 0.9.0 and the same 40 repositories were re-run; see section 10.
+> Sections 1–9 describe 0.8.0. The eight defects of section 7 were fixed in 0.9.0 and the same 40 repositories were re-run (section 10), then once more with the published 0.9.1 (section 11).
 
 Date: 2026-12-21. Package: `ai-context-doctor@0.8.0` from the npm registry (the published package, not a checkout). Machine: macOS (darwin 27.2.0, arm64), Node v24.15.0, npm 11.12.1, local disk.
 
@@ -209,5 +209,36 @@ What changed from 0.8.0 to 0.9.0 on these repositories, per defect of section 7:
 6. Nothing under a `docs/` path is a deployment script; `src/Make.dist` is not reviewed.
 7. See 6.
 8. A file over 1 MB is listed as held back by the size limit and is not noise (153 such files over the 40 repositories); generated source is reported as generated (129 files, all under `generated/` directories — no file contents are read).
+
+These are static-scan estimates, not what an agent actually reads.
+
+## 11. Rerun with the published 0.9.1 (2026-12-25)
+
+The same 40 repositories at the same commits as sections 3 and 10, fetched by full commit id this time because the tips have moved on. The package was `ai-context-doctor@0.9.1` from the npm registry, run through `npx` the way the 0.8.0 study did (the 0.9.0 rerun started `node` directly). 80 scans (text and `--json`), 0 non-zero exits, then a `--json --write --dry-run` on every clone and the five `--write` runs of section 5, on copies of the clones. Machine: macOS (darwin 27.3.0, arm64), Node v24.15.0, npm 11.12.1, local disk.
+
+| Over 40 public repositories | 0.9.0 | 0.9.1 (published) |
+| --- | --- | --- |
+| `AI Context Health` (min / median / max) | 50 / 90.5 / 100 | 50 / 90.5 / 100 |
+| `What reaches the model` (min / median / max) | 80 / 94.0 / 100 | 80 / 94.0 / 100 |
+| Repositories at exactly 100 (`healthScore`) | 10 | 10 |
+| Lost points, noise / binaries / actionable rules | 155.8 / 368.4 / 0 | 155.8 / 368.4 / 0 |
+| Repositories where `--write` changes `What reaches the model` at the default strength | 0 of 40 | 26 of 40 |
+| Wall clock of a text run | 0.05 s to 4.02 s, median 0.165 s (`node`) | 0.85 s to 5.65 s, median 1.09 s (`npx`) |
+
+No score moved: 0.9.1 changed no weight or threshold, and its one addition to the suggestions, a rule for binary files, is not part of the health score. The status line is the same as in section 10: 2 × `Fixable noise found`, 6 × `A little fixable noise found`, 16 × `Binary files dominate what reaches the model`, 6 × `A few binary files reach the model`, 10 × `Looks clean for an AI coding agent`. Still 434 files, 7.7 MB over 12 repositories listed as unsure and not scored. The timings are longer only because they go through `npx`; they are the same kind of measurement as the 0.8.0 ones (0.78 s to 4.25 s, median 0.945 s).
+
+What moved is what `--write` does. A dry run of `--write` changes `What reaches the model` at the default strength on 26 of the 40 repositories, by up to 20 points; in 0.9.0 it was 0 of 40. The rules that newly hold back files are of three kinds: an extension wildcard for binary files, new in 0.9.1 (`*.png` in 23 repositories, `*.jpg` in 8, `*.gif` and `*.ico` in 3 each); the names of keys, certificates and `.env*` files from the review list; and the bare name of a generated file.
+
+The third kind is worth a look. The suggestion for `pkg/generated/doc.go` in kubernetes/kubernetes is `doc.go`, and as an ignore pattern that also matches every other `doc.go` in the repository: `suggestionEffects` reports 1,050 matched, 13 blocked today, 1,037 newly held back if the rule is written. The same happens for `OWNERS` there (581), `page.tsx` in vercel/next.js (4,022), `__init__.py` in pytorch/pytorch (498) and `README.md` in microsoft/vscode (77). The scan itself holds none of these back, so the score of a plain scan is not affected; a `--write` would be. Recorded here as a finding, not fixed in this rerun.
+
+| Repository | Rules written | Default: before → after | `Off`: before → after | KB at `Off`: before → after |
+| --- | --- | --- | --- | --- |
+| `facebook/react` | 5 | 94 → 100 | 54 → 88 | 40,172 → 32,700 |
+| `vercel/next.js` | 28 | 80 → 88 | 78 → 84 | 162,083 → 140,371 |
+| `spring-projects/spring-boot` | 60 | 99 → 100 | 99 → 100 | 35,142 → 34,439 |
+| `golang/go` | 37 | 95 → 100 | 96 → 100 | 137,894 → 135,004 |
+| `psf/requests` | 6 | 80 → 100 | 80 → 80 | 4,347 → 3,635 |
+
+`AI Context Health` did not change in any run (54, 78, 99, 96 and 80 before and after), by design. This time the default strength moved on all five, which it never did in 0.9.0: the binary rules hold back files the strength lets through. At `Off` the largest gain is 34 points (`facebook/react`, 54 → 88). Part of the drop in bytes let through by vercel/next.js is not noise: its written file also contains `page.tsx` and `layout.tsx`, suggested for generated files, which hold back every file of that name.
 
 These are static-scan estimates, not what an agent actually reads.

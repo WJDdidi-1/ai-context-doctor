@@ -98,7 +98,7 @@ Next step:
 Run this before asking your coding agent to inspect a larger repo.
 ```
 
-The 0.9.0 build ran on 40 well-known public repositories (TypeScript/JavaScript, Python, Go, Rust, Java, C), the same commits as the 0.8.0 study. None of the 80 scans failed. A run took 0.05 s to 4.02 s, median 0.165 s, started with `node` directly (the 0.8.0 timings went through `npx`, so they are not comparable).
+The published 0.9.1 ran on 40 well-known public repositories (TypeScript/JavaScript, Python, Go, Rust, Java, C), the same commits as the 0.8.0 and 0.9.0 studies. None of the 80 scans failed. A run took 0.85 s to 5.65 s, median 1.09 s, through `npx` with its start-up included, the way the 0.8.0 timings were taken.
 
 | Over 40 public repositories | Min | Median | Max |
 | --- | --- | --- | --- |
@@ -108,17 +108,17 @@ The 0.9.0 build ran on 40 well-known public repositories (TypeScript/JavaScript,
 
 The health score is driven by noise and actionable problems, not by size. In 0.8.0, 58.0 % of all lost points on these repositories came from sheer volume and 24.3 % from file count; size now costs nothing and is printed as an unscored `Size` line, because an agent reads a subset of a repository and a big repository is not a bad one. Over the 40 repositories the lost points are now 155.8 for noise and 368.4 for binaries, 0 for actionable rules; 10 repositories score exactly 100.
 
-`--write` adds the suggested rules to `.aiignore`. On five of the repositories, before and after the 0.9.0 build wrote that file (`What reaches the model`; a static-scan estimate, not what an agent actually reads):
+`--write` adds the suggested rules to `.aiignore`. On five of the repositories, before and after the published 0.9.1 wrote that file (`What reaches the model`; a static-scan estimate, not what an agent actually reads):
 
 | Repository | Default strength: before → after | Strength `Off` (rules only): before → after | KB let through at `Off`: before → after |
 | --- | --- | --- | --- |
-| `facebook/react` | 94 → 94 | 54 → 83 | 40,172 → 33,606 |
-| `vercel/next.js` | 80 → 80 | 78 → 80 | 162,083 → 156,393 |
-| `spring-projects/spring-boot` | 99 → 99 | 99 → 99 | 35,142 → 34,836 |
-| `golang/go` | 95 → 95 | 96 → 96 | 137,894 → 137,857 |
-| `psf/requests` | 80 → 80 | 80 → 80 | 4,347 → 4,333 |
+| `facebook/react` | 94 → 100 | 54 → 88 | 40,172 → 32,700 |
+| `vercel/next.js` | 80 → 88 | 78 → 84 | 162,083 → 140,371 |
+| `spring-projects/spring-boot` | 99 → 100 | 99 → 100 | 35,142 → 34,439 |
+| `golang/go` | 95 → 100 | 96 → 100 | 137,894 → 135,004 |
+| `psf/requests` | 80 → 100 | 80 → 80 | 4,347 → 3,635 |
 
-With the 0.9.0 rules, all of them noise rules, the default strength changed nothing: the strength already holds those files back. (The output above is from 0.9.1, which also suggests `*.png`; that rule does change what reaches the model at the default strength.) They do their work at strength `Off`, where `.aiignore` is the only filter, and there they moved the score by up to 29 points. A directory called `build/`, `dist/` or `coverage/` is no longer treated as generated output by its name alone: since 0.9.0 a file there needs evidence, and hand-written source is never held back.
+In 0.9.0 the suggestions were all noise rules, and `--write` changed nothing at the default strength on any of the 40 repositories: the strength already holds those files back. 0.9.1 also suggests a rule for the binary files that reach the model, such as `*.png`, and that rule does change it there: a dry run of `--write` moves `What reaches the model` on 26 of the 40, by up to 20 points, and the five above all moved. At strength `Off`, where `.aiignore` is the only filter, the written rules moved the score by up to 34 points. A directory called `build/`, `dist/` or `coverage/` is no longer treated as generated output by its name alone: since 0.9.0 a file there needs evidence, and hand-written source is never held back.
 
 Method, all 40 rows, the friction points and the mis-categorisations found on the way are in [the public repository study](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-21-public-repo-study.md).
 
@@ -310,7 +310,7 @@ if (report.schemaVersion !== 2) {
 
 `npm test` verifies the contract from the published artifact, not just this checkout: it runs `npm pack`, installs the tarball into an empty directory, and asserts both the report and its error payload start with `schemaVersion: 2`. Another test reads this section, so the documented number cannot drift from the number the CLI emits.
 
-Returns `schemaVersion`, `repo`, `scannedFiles`, `scannedBytes`, `healthScore`, `status`, `noisePercent`, `usefulPercent`, `topNoise`, `scoreBreakdown` (the terms behind the health score: `noise`, `binary`, `actionable`), `scoreLost`, `effectiveScore`, `effectiveScoreWithoutRules`, `rulesChangeTheScore`, `suggestedRulesChangeTheScore`, `suggestedRulesPoints`, `actionableRules`, `effectiveBreakdown`, `effectiveLost`, `blockedBytes`, `blockedFiles`, `allowedBytes`, `allowedFiles`, `largestBytes`, `binaryBytes`, `size`, `largeFiles`, `unknownOutput`, `gitMetadata`, `blocked`, `blockedDetails` (alias `blockedReasons`: one entry per blocked path with its `rule`, `matchedRule`, `category`, `level`, `levelLabel`, `blockedBy`, `source`, and `levelReason` / `limitBytes` when the strength did it), `review`, `suggestedAiignore`, `suggestionEffects` (one entry per `suggestedAiignore` rule: how many files it matches, how many of those are blocked today, how many the strength alone blocks, and how many writing it would hold back), `tokenEstimate`, and `strength` / `strengthLabel` — the strength the scores were computed at, so two runs stay comparable. `size`, `largeFiles` and `unknownOutput` are reported, never scored: `unknownOutput` counts the files under a build directory that have no evidence either way. The text output lists up to five blocked files and points at `--json` for the rest. `suggestedRulesChangeTheScore` answers the question the suggestion list raises: would writing these rules move the number at this strength? At the default strength 3 they usually do not — the strength already blocks those categories — and the text output says so instead of implying the file will help. `truncated: true` appears when a scan cap was hit.
+Returns `schemaVersion`, `repo`, `scannedFiles`, `scannedBytes`, `healthScore`, `status`, `noisePercent`, `usefulPercent`, `topNoise`, `scoreBreakdown` (the terms behind the health score: `noise`, `binary`, `actionable`), `scoreLost`, `effectiveScore`, `effectiveScoreWithoutRules`, `rulesChangeTheScore`, `suggestedRulesChangeTheScore`, `suggestedRulesPoints`, `actionableRules`, `effectiveBreakdown`, `effectiveLost`, `blockedBytes`, `blockedFiles`, `allowedBytes`, `allowedFiles`, `largestBytes`, `binaryBytes`, `size`, `largeFiles`, `unknownOutput`, `gitMetadata`, `blocked`, `blockedDetails` (alias `blockedReasons`: one entry per blocked path with its `rule`, `matchedRule`, `category`, `level`, `levelLabel`, `blockedBy`, `source`, and `levelReason` / `limitBytes` when the strength did it), `review`, `suggestedAiignore`, `suggestionEffects` (one entry per `suggestedAiignore` rule: how many files it matches, how many of those are blocked today, how many the strength alone blocks, and how many writing it would hold back), `tokenEstimate`, and `strength` / `strengthLabel` — the strength the scores were computed at, so two runs stay comparable. `size`, `largeFiles` and `unknownOutput` are reported, never scored: `unknownOutput` counts the files under a build directory that have no evidence either way. The text output lists up to five blocked files and points at `--json` for the rest. `suggestedRulesChangeTheScore` answers the question the suggestion list raises: would writing these rules move the number at this strength? At the default strength 3 noise rules usually do not — the strength already blocks those categories — while a rule for binary files that reach the model does, and the text output says which is the case instead of implying the file will help. `truncated: true` appears when a scan cap was hit.
 
 With `--write` it also carries a `write` object: `path`, `created`, `added`, `written`, `dryRun`; since 0.9.1 also `withheld`, the suggestions that were not appended and why (`covered` by a rule already in the file, `released` by a `!` line).
 
@@ -497,7 +497,7 @@ npx -y ai-context-doctor --json > context-report.json
 Then check `schemaVersion`, `healthScore`, `status`, or `blockedBytes` in your own CI step.
 
 **I wrote the suggested rules and the score did not move. Is that a bug?**
-No. `healthScore` describes the repository's own content — a heuristic over file names, sizes and git metadata — so writing `.aiignore` rules does not change it. They change what reaches the model (`effectiveScore`). At the default strength 3 the strength already blocks most of those categories, so `suggestedRulesChangeTheScore` is often `false`. `--json` answers whether writing the suggestions would move the effective score at the current strength:
+No. `healthScore` describes the repository's own content — a heuristic over file names, sizes and git metadata — so writing `.aiignore` rules does not change it. They change what reaches the model (`effectiveScore`). At the default strength 3 the strength already blocks the noise categories, so for noise rules `suggestedRulesChangeTheScore` is `false`; a rule for binary files that reach the model makes it `true`. `--json` answers whether writing the suggestions would move the effective score at the current strength:
 
 ```bash
 npx -y ai-context-doctor --json

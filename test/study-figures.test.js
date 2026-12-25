@@ -1,12 +1,13 @@
 'use strict';
 
-// The figures the READMEs and the CHANGELOG quote from the public-repository
-// study of 0.9.0, held to a copy of the measured summary:
-// test/fixtures/public-repo-study-summary.json (data set
-// 2026-12-21-acd-noise-score-r2, build e4c107f, landed on main as the
-// squash of PR #296). When the study is run again,
-// regenerate that file first; these tests then fail on every number that a
-// document still quotes from the previous run.
+// The figures the READMEs quote from the public-repository study, held to a
+// copy of the measured summary: test/fixtures/public-repo-study-summary.json.
+// It now carries the rerun with the published 0.9.1 (data set
+// 2026-12-25-acd-public-repo-study-r3, run 100); the 0.9.0 figures (data set
+// 2026-12-21-acd-noise-score-r2, build e4c107f, the squash of PR #296) stay
+// next to them where the CHANGELOG quotes that release. When the study is run
+// again, regenerate that file first; these tests then fail on every number
+// that a document still quotes from the previous run.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,12 +30,21 @@ for (const name of ['README.md', 'docs/README.zh-CN.md']) {
     const text = read(name);
     const { min, median, max } = study.timingSeconds;
     const expected = english
-      ? `A run took ${min} s to ${max} s, median ${median} s, started with \`node\` directly`
+      ? `A run took ${min} s to ${max} s, median ${median} s`
       : `单次耗时 ${min} 秒到 ${max} 秒，中位数 ${median} 秒`;
     assert.ok(text.includes(expected), `${name} does not say: ${expected}`);
-    // The previous run's figures (4bdd56c) must be gone.
+    // The previous runs' figures (4bdd56c, e4c107f) must be gone.
     assert.doesNotMatch(text, /3\.77|median 0\.14 s|中位数 0\.14 秒/);
+    assert.doesNotMatch(text, /median 0\.165 s|4\.02 s|中位数 0\.165 秒/);
     assert.ok(text.includes(String(study.scans)), `${study.scans} scans`);
+  });
+
+  test(`${name}: what --write changes at the default strength is the measured count`, () => {
+    const text = read(name);
+    const expected = english
+      ? `moves \`What reaches the model\` on ${study.writeChangesEffective} of the 40, by up to ${study.largestWritePoints} points`
+      : `在 40 个仓库中的 ${study.writeChangesEffective} 个上改变了 \`What reaches the model\`，最多 ${study.largestWritePoints} 分`;
+    assert.ok(text.includes(expected), `${name} does not say: ${expected}`);
   });
 
   test(`${name}: the score table carries min / median / max of both scores`, () => {
@@ -68,11 +78,26 @@ for (const name of ['README.md', 'docs/README.zh-CN.md']) {
   });
 }
 
-test('CHANGELOG: the score range and the count at 100 are the measured ones', () => {
+test('CHANGELOG: the score range and the count at 100 are the ones measured for the 0.9.0 release', () => {
   const text = read('CHANGELOG.md');
-  const { oldHealth, health } = study;
-  assert.ok(text.includes(`${oldHealth.min} / ${oldHealth.median} / ${oldHealth.max} (min / median / max) to ${health.min} / ${health.median} / ${health.max}`));
-  assert.ok(text.includes(`${study.fullScoreHealth} of ${study.repositories} now score 100`));
+  const { oldHealth, health090 } = study;
+  assert.ok(text.includes(`${oldHealth.min} / ${oldHealth.median} / ${oldHealth.max} (min / median / max) to ${health090.min} / ${health090.median} / ${health090.max}`));
+  assert.ok(text.includes(`${study.fullScoreHealth090} of ${study.repositories} now score 100`));
+});
+
+test('the study document carries the rerun: the --write counts and the five-repository rows of the measured run', () => {
+  const text = read('docs/research/2026-12-21-public-repo-study.md');
+  const start = text.indexOf('## 11. Rerun with the published 0.9.1');
+  assert.notEqual(start, -1, 'the rerun section is missing');
+  const rerun = text.slice(start);
+  assert.ok(rerun.includes(`| 0 of 40 | ${study.writeChangesEffective} of 40 |`));
+  assert.ok(rerun.includes(`${study.timingSeconds.min} s to ${study.timingSeconds.max} s, median ${study.timingSeconds.median} s`));
+  // The study document's table has the rule count as its second column.
+  for (const repo of Object.keys(study.beforeAfter)) {
+    const item = study.beforeAfter[repo];
+    const expected = `| \`${repo}\` | ${item.rules} | ${item.defaultBefore} → ${item.defaultAfter} | ${item.offBefore} → ${item.offAfter} | ${item.kbBefore} → ${item.kbAfter} |`;
+    assert.ok(rerun.includes(expected), `the rerun section lacks the row: ${expected}`);
+  }
 });
 
 test('the study document carries the measured status counts and tracked-output counts', () => {
@@ -102,9 +127,9 @@ test('the commit that carries the study is in this history, and the measured bui
     t.skip('shallow clone: the commit that landed the study is not in view');
     return;
   }
-  // PR #296 was squash-merged, so e4c107f, the build the figures were measured
-  // on, is not on main. It stays in the fixture as the note of where the
-  // numbers come from, and it has to remain a well-formed commit id.
+  // The published package was released from the commit the v0.9.1 tag points
+  // at. It stays in the fixture as the note of where the numbers come from,
+  // and it has to remain a well-formed commit id.
   assert.match(study.measuredBuild, /^[0-9a-f]{40}$/, 'measuredBuild records a full commit id');
   // What main has is the squash commit, with the PR head's tree. A full
   // checkout that cannot find it has lost the provenance of every figure here.
