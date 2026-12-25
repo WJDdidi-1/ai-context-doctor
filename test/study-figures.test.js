@@ -2,8 +2,8 @@
 
 // The figures the READMEs quote from the public-repository study, held to a
 // copy of the measured summary: test/fixtures/public-repo-study-summary.json.
-// It now carries the rerun with the published 0.9.1 (data set
-// 2026-12-25-acd-public-repo-study-r3, run 100); the 0.9.0 figures (data set
+// It now carries the rerun with the published 0.9.2 (data set
+// 2026-12-26-acd-public-repo-study-r4, run 102); the 0.9.0 figures (data set
 // 2026-12-21-acd-noise-score-r2, build e4c107f, the squash of PR #296) stay
 // next to them where the CHANGELOG quotes that release. When the study is run
 // again, regenerate that file first; these tests then fail on every number
@@ -87,10 +87,11 @@ test('CHANGELOG: the score range and the count at 100 are the ones measured for 
 
 test('the study document carries the rerun: the --write counts and the five-repository rows of the measured run', () => {
   const text = read('docs/research/2026-12-21-public-repo-study.md');
-  const start = text.indexOf('## 11. Rerun with the published 0.9.1');
+  const start = text.indexOf('## 12. Rerun with the published 0.9.2');
   assert.notEqual(start, -1, 'the rerun section is missing');
   const rerun = text.slice(start);
-  assert.ok(rerun.includes(`| 0 of 40 | ${study.writeChangesEffective} of 40 |`));
+  // Section 12 puts the 0.9.1 rerun in the first column and 0.9.2 in the second.
+  assert.ok(rerun.includes(`| ${study.writeChangesEffective091} of 40 | ${study.writeChangesEffective} of 40 |`));
   assert.ok(rerun.includes(`${study.timingSeconds.min} s to ${study.timingSeconds.max} s, median ${study.timingSeconds.median} s`));
   // The study document's table has the rule count as its second column.
   for (const repo of Object.keys(study.beforeAfter)) {
@@ -127,7 +128,7 @@ test('the commit that carries the study is in this history, and the measured bui
     t.skip('shallow clone: the commit that landed the study is not in view');
     return;
   }
-  // The published package was released from the commit the v0.9.1 tag points
+  // The published package was released from the commit the v0.9.2 tag points
   // at. It stays in the fixture as the note of where the numbers come from,
   // and it has to remain a well-formed commit id.
   assert.match(study.measuredBuild, /^[0-9a-f]{40}$/, 'measuredBuild records a full commit id');

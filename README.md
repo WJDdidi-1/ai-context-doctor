@@ -98,7 +98,7 @@ Next step:
 Run this before asking your coding agent to inspect a larger repo.
 ```
 
-The published 0.9.1 ran on 40 well-known public repositories (TypeScript/JavaScript, Python, Go, Rust, Java, C), the same commits as the 0.8.0 and 0.9.0 studies. None of the 80 scans failed. A run took 0.85 s to 5.65 s, median 1.09 s, through `npx` with its start-up included, the way the 0.8.0 timings were taken.
+The published 0.9.2 ran on 40 well-known public repositories (TypeScript/JavaScript, Python, Go, Rust, Java, C), the same commits as the 0.8.0, 0.9.0 and 0.9.1 studies. None of the 80 scans failed. A run took 0.77 s to 4.76 s, median 0.92 s, through `npx` with its start-up included, the way the 0.8.0 timings were taken.
 
 | Over 40 public repositories | Min | Median | Max |
 | --- | --- | --- | --- |
@@ -108,17 +108,17 @@ The published 0.9.1 ran on 40 well-known public repositories (TypeScript/JavaScr
 
 The health score is driven by noise and actionable problems, not by size. In 0.8.0, 58.0 % of all lost points on these repositories came from sheer volume and 24.3 % from file count; size now costs nothing and is printed as an unscored `Size` line, because an agent reads a subset of a repository and a big repository is not a bad one. Over the 40 repositories the lost points are now 155.8 for noise and 368.4 for binaries, 0 for actionable rules; 10 repositories score exactly 100.
 
-`--write` adds the suggested rules to `.aiignore`. On five of the repositories, before and after the published 0.9.1 wrote that file (`What reaches the model`; a static-scan estimate, not what an agent actually reads):
+`--write` adds the suggested rules to `.aiignore`. On five of the repositories, before and after the published 0.9.2 wrote that file (`What reaches the model`; a static-scan estimate, not what an agent actually reads):
 
 | Repository | Default strength: before → after | Strength `Off` (rules only): before → after | KB let through at `Off`: before → after |
 | --- | --- | --- | --- |
 | `facebook/react` | 94 → 100 | 54 → 88 | 40,172 → 32,700 |
-| `vercel/next.js` | 80 → 88 | 78 → 84 | 162,083 → 140,371 |
+| `vercel/next.js` | 80 → 88 | 78 → 84 | 162,083 → 142,869 |
 | `spring-projects/spring-boot` | 99 → 100 | 99 → 100 | 35,142 → 34,439 |
 | `golang/go` | 95 → 100 | 96 → 100 | 137,894 → 135,004 |
 | `psf/requests` | 80 → 100 | 80 → 80 | 4,347 → 3,635 |
 
-In 0.9.0 the suggestions were all noise rules, and `--write` changed nothing at the default strength on any of the 40 repositories: the strength already holds those files back. 0.9.1 also suggests a rule for the binary files that reach the model, such as `*.png`, and that rule does change it there: a dry run of `--write` moves `What reaches the model` on 26 of the 40, by up to 20 points, and the five above all moved. At strength `Off`, where `.aiignore` is the only filter, the written rules moved the score by up to 34 points. A directory called `build/`, `dist/` or `coverage/` is no longer treated as generated output by its name alone: since 0.9.0 a file there needs evidence, and hand-written source is never held back.
+In 0.9.0 the suggestions were all noise rules, and `--write` changed nothing at the default strength on any of the 40 repositories: the strength already holds those files back. Since 0.9.1 it also suggests a rule for the binary files that reach the model, such as `*.png`, and that rule does change it there: with 0.9.2 a dry run of `--write` moves `What reaches the model` on 26 of the 40, by up to 20 points, and the five above all moved. Since 0.9.2 the rule for a generated file is the directory it is in, with its path, not the file's bare name. Checked against `git ls-files`, the rules `--write` would add hold back 2,512 files that the scan lets through, and none of them is hand-written source; the 0.9.1 rules would have held back 8,376 hand-written source files. At strength `Off`, where `.aiignore` is the only filter, the written rules moved the score by up to 34 points. A directory called `build/`, `dist/` or `coverage/` is no longer treated as generated output by its name alone: since 0.9.0 a file there needs evidence, and hand-written source is never held back.
 
 Method, all 40 rows, the friction points and the mis-categorisations found on the way are in [the public repository study](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-21-public-repo-study.md).
 
