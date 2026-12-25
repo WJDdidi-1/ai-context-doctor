@@ -130,11 +130,15 @@ test('the rules that were right in 0.9.1 keep their shape', (t) => {
 // file back: the strength does it alone. Changing that is a change to the
 // rule syntax (lib/aiignore.js), not to what is suggested; whoever makes it
 // gets failed tests here and updates them with the matcher.
-for (const [name, generated] of [
-  ['a directory named `!neg`', '!neg/generated/doc.go'],
-  ['a directory named `q?`', 'q?/generated/doc.go']
+for (const [name, generated, options] of [
+  ['a directory named `!neg`', '!neg/generated/doc.go', {}],
+  // `?` cannot be part of a file name on Windows, so the fixture cannot be
+  // built there; the matcher is the same code on every platform.
+  ['a directory named `q?`', 'q?/generated/doc.go', {
+    skip: process.platform === 'win32' && '`?` is not allowed in a file name on Windows'
+  }]
 ]) {
-  test(`known limitation: the rule written for ${name} does not hold its own file back`, (t) => {
+  test(`known limitation: the rule written for ${name} does not hold its own file back`, options, (t) => {
     const dir = fixture(t, { [generated]: text(400), 'cmd/kubelet/doc.go': text(400), 'src/app.js': text(2000) });
     const plan = JSON.parse(run(['--json', '--write', '--dry-run', dir], dir)).write;
     assert.deepEqual(plan.added, [`${generated.slice(0, generated.lastIndexOf('/'))}/`]);
