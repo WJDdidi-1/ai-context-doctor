@@ -17,7 +17,7 @@ provenance attestation.
 
 2. Tag the merge commit — the version in `package.json` and the tag must agree, or the release
    workflow stops before publishing. Use a lightweight tag: an annotated one carries the tagger's
-   email address, and GitHub refuses the push while the account keeps its email private.
+   email address, and GitHub can refuse the push when that address is set to private.
 
    ```bash
    git tag v0.1.1
@@ -33,7 +33,7 @@ provenance attestation.
 
    ```bash
    npm view ai-context-doctor version
-   npm_config_cache="$(mktemp -d)" npx ai-context-doctor@latest --version
+   npm_config_cache="$(mktemp -d)" npx -y ai-context-doctor@latest --version
    ```
 
 ## After the run
@@ -64,12 +64,14 @@ The same shape, with the plugin's own version, tag prefix and workflow.
    version that the declared range allows, against the newest one inside the range (both fetched
    from the registry), and against this commit's packed core. An install gets the first two, so a
    range that no longer matches the code fails there instead of in a user's profile.
-4. Verify with a fresh cache, then read which core came along:
+4. In an empty directory (the install writes or edits `package.json` and the lockfile there),
+   verify with a fresh cache, then read which core came along:
 
    ```bash
    npm view dsh-aiignore version
    npm_config_cache="$(mktemp -d)" npm install dsh-aiignore@latest
    node -p "require('./node_modules/dsh-aiignore/package.json').dependencies['ai-context-doctor']"
+   node -p "require('./node_modules/ai-context-doctor/package.json').version"
    ```
 
 ## One-time setup (already done for this package)
