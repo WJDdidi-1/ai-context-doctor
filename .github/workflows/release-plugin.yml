@@ -34,6 +34,21 @@ jobs:
             exit 1
           fi
 
+      - name: Install the bundle's own dev dependencies
+        run: npm ci
+
+      # What an install gets is a core from the registry inside the declared
+      # range. Test both ends of it first: that is what users run.
+      - name: Test the bundle against both ends of the declared range of the core
+        run: |
+          SPEC="$(node -p "require('./package.json').dependencies['ai-context-doctor']")"
+          for VERSION in "${SPEC#^}" "$SPEC"; do
+            npm install --no-save --package-lock=false --no-audit --no-fund "ai-context-doctor@$VERSION"
+            echo "core $(node -p "require('./node_modules/ai-context-doctor/package.json').version") (asked for $VERSION)"
+            npm run check
+            npm test
+          done
+
       # The bundle imports the library at runtime, so publish both is not
       # required — but a broken bundle must never reach users.
       - name: Install the bundle the way the Harness does
