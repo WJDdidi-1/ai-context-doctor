@@ -147,6 +147,31 @@ test('scan_repository lists at most 20 held-back files and says when it left som
   assert.deepEqual(json.blockedByCategory, { log: 25 });
 });
 
+test('scan_repository answers for a repository that keeps a file named `-`', async (t) => {
+  // rollup's CLI samples are files called `-` and `-.js`. Until 0.10.0 such a
+  // name threw inside the deployment-script check, and the client was shown
+  // an internal error instead of a report.
+  // Expected: a normal report for the three files.
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'acd-mcp-dash-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, 'samples'));
+  fs.writeFileSync(path.join(root, 'samples', '-'), 'x\n');
+  fs.writeFileSync(path.join(root, 'samples', '-.js'), 'export default 1;\n');
+  fs.writeFileSync(path.join(root, 'index.js'), 'export default 0;\n');
+  const server = await mcp.createMcpServer({ root, version: 'test' });
+  t.after(() => server.close());
+  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
+  const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: 'test-client', version: '1.0.0' });
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+  t.after(() => client.close());
+
+  const result = await call(client, 'scan_repository', {});
+  assert.equal(result.isError, undefined);
+  assert.equal(result.json.scannedFiles, 3);
+});
+
 test('explain_path returns what the CLI prints for --explain --json', async (t) => {
   const { client, server } = await connected();
   t.after(() => Promise.all([client.close(), server.close()]));

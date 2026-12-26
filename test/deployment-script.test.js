@@ -99,3 +99,15 @@ test('the script class is a fixed list, and each of its extensions labels a depl
     assert.equal(isDeploymentScript(`deploy.${extension}.bak`), false, `deploy.${extension}.bak is not a script`);
   }
 });
+
+test('a name made only of separators (-, -.js, _) is not a deployment script, and does not stop the scan', (t) => {
+  // rollup keeps its stdin samples as files called `-` and `-.js`. The stem of
+  // such a name has no words, and 0.10.0 read the first one: the whole scan
+  // stopped with a TypeError.
+  // Expected: the scan completes and none of them is labelled.
+  const names = ['-', '-.js', '-.mjs', '_', 'samples/end-of-options/-', 'samples/end-of-options/_expected/-.js'];
+  assert.deepEqual(scanReview(t, names), []);
+  for (const name of names) {
+    assert.equal(isDeploymentScript(path.basename(name)), false, name);
+  }
+});
