@@ -105,7 +105,8 @@ test('the packed CLI keeps README.md and still blocks NOTES.md for the README ex
   fs.writeFileSync(path.join(repoDir, 'NOTES.md'), '#\n');
 
   // Keep npm's cache inside the fixture: a shared cache can be unwritable in
-  // sandboxed test environments, and this install has no dependencies anyway.
+  // sandboxed test environments. This install pulls in the SDK the MCP server
+  // needs, so the cache is written to as well as read from.
   const npmEnv = {
     ...process.env,
     npm_config_cache: cacheDir,

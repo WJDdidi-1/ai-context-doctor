@@ -1,8 +1,9 @@
 {
   "name": "ai-context-doctor",
-  "version": "0.9.3",
+  "version": "0.10.0",
   "description": "Find the files your AI coding agent should not read before sending it your repo.",
   "license": "Apache-2.0",
+  "mcpName": "io.github.WJDdidi-1/ai-context-doctor",
   "bin": {
     "ai-context-doctor": "bin/ai-context-doctor.js"
   },
@@ -62,5 +63,8 @@
   },
   "devDependencies": {
     "typescript": "^5.6.3"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3"
   }
 }

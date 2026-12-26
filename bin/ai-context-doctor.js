@@ -10,6 +10,20 @@ const { collectFiles, buildReportFrom, formatLimit } = require('../lib/scan');
 const { evaluateAiignore } = require('../lib/aiignore');
 
 const args = process.argv.slice(2);
+
+// `mcp` is not a scan: it starts the read-only MCP server over stdio
+// (lib/mcp.js). It shares this entry point, so `npx ai-context-doctor mcp` is
+// the one way to start it and there is no second bin to install. The `return`
+// is at the top level, which works because Node wraps a CommonJS file in a
+// function.
+if (args[0] === 'mcp') {
+  require('../lib/mcp').run(args.slice(1)).catch((error) => {
+    console.error(error.message);
+    process.exit(1);
+  });
+  return;
+}
+
 const KNOWN_FLAGS = ['--json', '--write', '--dry-run', '--help', '--version', '--explain'];
 
 // Version of the `--json` contract, not of the package. It is part of every
@@ -81,6 +95,7 @@ function printHelp() {
   console.log('Usage:');
   console.log('  npx -y ai-context-doctor [directory]');
   console.log('  npx -y ai-context-doctor [directory] --explain <path>');
+  console.log('  npx -y ai-context-doctor mcp [directory]   Start the read-only MCP server instead.');
   console.log('');
   console.log('Options:');
   console.log('  --help      Show this help.');
