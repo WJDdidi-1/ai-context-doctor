@@ -319,6 +319,48 @@ console.log(report.healthScore, report.topNoise);
 
 `scanRepository(root, { maxFiles, maxBytes })` 是同步的，没有任何依赖。传上限可以低成本扫超大目录，此时报告会带 `truncated: true`。
 
+## 在 MCP 客户端里用
+
+同一份扫描也是一个 MCP server：agent 可以自己来要报告，不用你把终端输出贴进对话。`ai-context-doctor mcp` 通过 stdio 启动，带两个只读工具：
+
+- `scan_repository` 返回健康分、每个扣分项扣了多少、被挡住的文件（按类别计数，最多列前 20 个）和建议的 `.aiignore` 规则。可选的 `strength` 取 1 到 5，和 CLI 从 `.aiignore.policy.json` 里读的是同一组力度；不传就按策略文件来。
+- `explain_path` 解释单个文件，和 `--explain` 一样：它为什么被挡住，或者为什么放行。
+
+它不写任何文件（没有 `--write`），不发网络请求，启动时指定的目录之外的路径一律拒绝。每份结果都会说明分数是什么：按文件名、大小和 git 元数据做的静态估算，不是 agent 实际读取量的测量。
+
+凡是能用 `command` + `args` 启动 server 的客户端都可以用。Claude Desktop 的 `claude_desktop_config.json`（Cursor 的 `mcp.json` 是同样的 `mcpServers` 结构）：
+
+```json
+{
+  "mcpServers": {
+    "ai-context-doctor": {
+      "command": "npx",
+      "args": ["-y", "ai-context-doctor", "mcp", "--root", "/path/to/your/repo"]
+    }
+  }
+}
+```
+
+VS Code 的 `mcp.json` 把每个 server 列在 `servers` 下面：
+
+```json
+{
+  "servers": {
+    "ai-context-doctor": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "ai-context-doctor", "mcp", "--root", "/path/to/your/repo"]
+    }
+  }
+}
+```
+
+传入的目录就是根目录：`path` 参数相对它解析，外面的路径会被拒绝。不传 `--root` 时，根目录是客户端恰好启动 server 的那个工作目录，不一定是你想查的仓库。
+
+server 和 CLI 共用同一个库，所以数字一致；server 的测试在 demo 仓库上对比了两边。server 本身用官方 SDK 客户端通过 stdio 跑过。上面三个应用的配置按各自文档的格式写，没有在这些应用里实际跑过。
+
+启动 server 会带上这个包唯一的运行时依赖，官方的 `@modelcontextprotocol/sdk`。
+
 ## DeepSeek Harness 插件
 
 [`dsh-aiignore`](https://www.npmjs.com/package/dsh-aiignore) 把同一套扫描封装成 Host 插件：会话打开工作区时，AI 会收到一条简短提示，说明哪些文件会浪费它的上下文；工作区干净时它什么都不说。

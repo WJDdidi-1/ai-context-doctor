@@ -2,6 +2,12 @@
 
 Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.org/).
 
+## Unreleased
+
+- **MCP server.** `ai-context-doctor mcp [directory]` (or `--root <directory>`) starts a read-only stdio server with two tools, `scan_repository` and `explain_path`, on top of the same library as the CLI. It writes nothing, makes no network requests and refuses paths outside the directory it was started on. Every scan result says the score is a static estimate, not a measurement of what an agent read.
+- The package gains its first runtime dependency, the official `@modelcontextprotocol/sdk`, which only `ai-context-doctor mcp` loads. `package.json` also carries an `mcpName` (`io.github.WJDdidi-1/ai-context-doctor`), the marker the MCP Registry checks; no entry has been submitted to the Registry yet.
+- The tarball ships one more file, `lib/mcp.js`: 17 files.
+
 ## 0.9.3
 
 One blind spot in the report, left open on purpose when the first-run friction

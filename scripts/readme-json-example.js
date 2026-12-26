@@ -82,14 +82,24 @@ function formatReport(report) {
 
 const exampleBlock = () => `${formatReport(exampleReport())}\n`;
 
-/** The fenced ```json blocks of a README. */
+/**
+ * The fenced ```json blocks under "JSON output": from that heading to the next
+ * `##` heading. Config examples elsewhere in a README (the MCP client section)
+ * are not the CLI's output, and are left out.
+ */
 function jsonBlocks(markdown) {
+  const start = markdown.search(/^### JSON (output|输出)\s*$/m);
+  let scoped = markdown;
+  if (start !== -1) {
+    const end = markdown.indexOf('\n## ', start + 1);
+    scoped = end === -1 ? markdown.slice(start) : markdown.slice(start, end);
+  }
   const blocks = [];
   const pattern = /```json\n([\s\S]*?)\n```/g;
-  let match = pattern.exec(markdown);
+  let match = pattern.exec(scoped);
   while (match !== null) {
     blocks.push(match[1]);
-    match = pattern.exec(markdown);
+    match = pattern.exec(scoped);
   }
   return blocks;
 }
