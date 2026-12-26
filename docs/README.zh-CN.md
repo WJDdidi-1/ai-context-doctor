@@ -124,6 +124,8 @@ Run this before asking your coding agent to inspect a larger repo.
 
 方法、全部 40 行数据，以及过程中遇到的摩擦点和误判，见[公开仓库研究](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-21-public-repo-study.md)（英文）。
 
+它和 repomix、gitingest、files-to-prompt、llm-context 在五个公开仓库上的实测对比，见[替代工具对比](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-26-alternatives-comparison.md)（英文）。
+
 ## 这份报告怎么读
 
 | 这一行 | 意思 |
