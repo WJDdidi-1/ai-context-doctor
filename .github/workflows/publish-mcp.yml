@@ -7,9 +7,11 @@ name: Publish to MCP Registry
 # to configure. Publishing accepts the Registry's terms of service on behalf of
 # the repository owner:
 # https://modelcontextprotocol.io/registry/terms-of-service
+#
+# Run it by hand after a GitHub Release. release.yml creates that release with
+# the default GITHUB_TOKEN, and events from that token do not start other
+# workflows, so a `release` trigger here would never fire.
 on:
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions:
