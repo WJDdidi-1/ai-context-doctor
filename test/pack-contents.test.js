@@ -2,7 +2,8 @@
 
 // What `npm pack` ships. The 0.8.0 tarball on npm holds 16 files; 0.9.0 ships
 // the same 16 (checked against the published tarball on 2026-12-21), and
-// nothing from the repository that is not meant for users.
+// nothing from the repository that is not meant for users. The MCP server
+// adds one: lib/mcp.js, started through the CLI's `mcp` subcommand.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,7 +19,7 @@ test('npm pack ships the library, the CLI and the docs a user needs, and nothing
 
   for (const needed of ['package.json', 'README.md', 'LICENSE', 'NOTICE', 'CHANGELOG.md', 'bin/ai-context-doctor.js',
     'lib/index.js', 'lib/index.d.ts', 'lib/scan.js', 'lib/rules.js', 'lib/score.js', 'lib/aiignore.js', 'lib/levels.js', 'lib/policy.js',
-    'examples/explain-blocked-path.js', 'examples/README.md']) {
+    'lib/mcp.js', 'examples/explain-blocked-path.js', 'examples/README.md']) {
     assert.ok(files.includes(needed), `${needed} is not packed`);
   }
   for (const file of files) {
@@ -26,6 +27,6 @@ test('npm pack ships the library, the CLI and the docs a user needs, and nothing
       assert.equal(file.startsWith(never), false, `${file} must not be packed`);
     }
   }
-  // The same count as the published 0.8.0 tarball: no file was dropped.
-  assert.equal(files.length, 16);
+  // The published 0.8.0 tarball's 16, plus the MCP server. No file was dropped.
+  assert.equal(files.length, 17);
 });
