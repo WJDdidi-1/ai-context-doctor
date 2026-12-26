@@ -2,6 +2,21 @@
 
 Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.org/).
 
+## 0.10.1
+
+A crash fix. No score, weight or threshold changes, and nothing new in the
+report.
+
+- **A scan no longer stops on a file name that has no letters.** A stem made
+  only of `-`, `_` or `.` left the deployment-script check with no words to
+  look at, and it read the first one anyway: the CLI exited with
+  `TypeError: Cannot read properties of undefined (reading 'startsWith')`, and
+  `scan_repository` over MCP returned an internal error instead of a report.
+  rollup/rollup is enough to hit it, with its stdin samples called `-` and
+  `-.js`. Such a name is now simply not a deployment script. Found by running
+  the README's MCP configuration against real repositories through the MCP
+  Inspector CLI.
+
 ## 0.10.0
 
 - **MCP server.** `ai-context-doctor mcp [directory]` (or `--root <directory>`) starts a read-only stdio server with two tools, `scan_repository` and `explain_path`, on top of the same library as the CLI. It writes nothing, makes no network requests and refuses paths outside the directory it was started on. Every scan result says the score is a static estimate, not a measurement of what an agent read.
