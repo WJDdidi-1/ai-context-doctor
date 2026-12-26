@@ -1,3 +1,26 @@
+## 0.38.4
+
+- **The file tree suggests `/generated/` for a generated folder at the root
+  of the repository**, where it suggested `generated/`. A bare `generated/`
+  is an ignore pattern that matches such a folder at any depth, and the
+  core's report has suggested the anchored form since 0.9.2; the tree now
+  agrees with it. The change itself reached the default branch with the
+  core's 0.9.2 and is published here for the first time.
+- **Depends on `ai-context-doctor` `^0.9.2`** (was `^0.9.0`); the lockfile
+  resolves 0.9.3 (was 0.9.1). The entry above is written against the 0.9.2
+  core: with 0.9.1 the suite fails the test for it.
+- **The range stops before 0.10.** From 0.10.0 the core carries the official
+  MCP SDK as a runtime dependency for its `mcp` entry, which this plugin
+  does not use; that takes an install of the core from one package to 112.
+  The range widens again once the core stops pulling the SDK. Until then one
+  core fix from 0.10.1 is out of reach: the core's scan and classifier
+  still throw on a file whose name is only separators (`-`, `-.js`).
+- **CI and the release workflow test the bundle against the core that an
+  install gets from the registry** — the lowest version the range allows
+  and the newest one in it — before the run against this commit's core.
+  Only the last was tested before, so a range that no longer matched the
+  code stayed green.
+
 ## 0.38.3
 
 - **The guard, the conversation report and the file tree classify with the

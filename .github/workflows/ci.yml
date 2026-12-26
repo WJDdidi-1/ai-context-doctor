@@ -115,6 +115,19 @@ jobs:
         working-directory: plugin
         run: npm ci
 
+      # An install gets a core from the registry inside the declared range, not
+      # the commit next door, so both ends of the range are tested on their own.
+      - name: Test the bundle against both ends of the declared range of the core
+        working-directory: plugin
+        run: |
+          SPEC="$(node -p "require('./package.json').dependencies['ai-context-doctor']")"
+          for VERSION in "${SPEC#^}" "$SPEC"; do
+            npm install --no-save --package-lock=false --no-audit --no-fund "ai-context-doctor@$VERSION"
+            echo "core $(node -p "require('./node_modules/ai-context-doctor/package.json').version") (asked for $VERSION)"
+            npm run check
+            npm test
+          done
+
       - name: Install the bundle against the packed library and test it
         working-directory: plugin
         run: |
