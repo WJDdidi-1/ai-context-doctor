@@ -408,7 +408,7 @@ The same scan is also an MCP server, so an agent can ask for the report itself i
 - `scan_repository` returns the health score, what each scoring term lost, the files held back (counted by category, the first 20 listed) and the suggested `.aiignore` rules. An optional `strength` of 1 to 5 picks the same strengths the CLI reads from `.aiignore.policy.json`; left out, the policy file decides.
 - `explain_path` answers for one file, the same as `--explain`: why it is or is not held back.
 
-It writes nothing (there is no `--write`), makes no network requests, and refuses any path outside the directory it was started on. Every result also says what the score is: a static estimate from file names, sizes and git metadata, not a measurement of what your agent actually read.
+It writes nothing (there is no `--write`), makes no network requests, and refuses any path outside the directory it was started on. Every scan result also says what the score is: a static estimate from file names, sizes and git metadata, not a measurement of what your agent actually read.
 
 Any client that starts a server from a `command` and `args` can run it. Claude Desktop, in `claude_desktop_config.json` (Cursor's `mcp.json` uses the same `mcpServers` shape):
 
@@ -437,7 +437,7 @@ VS Code, in `mcp.json`, lists each server under `servers`:
 }
 ```
 
-The directory you pass is the root: `path` arguments resolve against it, and anything outside is refused. Without `--root` the root is the working directory the client happens to start the server in, which is not always the repository you meant.
+The directory you pass is the root: `path` arguments resolve against it, and anything outside is refused. Either form takes it, on the command line too: `npx -y ai-context-doctor mcp [directory]`, or `--root <directory>` as in the configs above. Without a directory the root is the working directory the client happens to start the server in, which is not always the repository you meant.
 
 The server and the CLI share one library, so the numbers agree; the server's tests compare the two on the demo repository. The server itself is exercised over stdio with the official SDK client. The three app configs above follow each app's documented format and have not been run inside those apps.
 
