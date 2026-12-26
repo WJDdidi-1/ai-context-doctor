@@ -101,7 +101,7 @@ test('the script class is a fixed list, and each of its extensions labels a depl
 });
 
 test('a name made only of separators (-, -.js, _) is not a deployment script, and does not stop the scan', (t) => {
-  // rollup keeps its stdin samples as files called `-` and `-.js`. The stem of
+  // rollup's CLI test samples include files called `-` and `-.js`. The stem of
   // such a name has no words, and 0.10.0 read the first one: the whole scan
   // stopped with a TypeError.
   // Expected: the scan completes and none of them is labelled.

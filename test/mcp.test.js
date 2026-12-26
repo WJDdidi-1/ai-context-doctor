@@ -148,7 +148,7 @@ test('scan_repository lists at most 20 held-back files and says when it left som
 });
 
 test('scan_repository answers for a repository that keeps a file named `-`', async (t) => {
-  // rollup's CLI samples are files called `-` and `-.js`. Until 0.10.0 such a
+  // rollup's CLI test samples include files called `-` and `-.js`. Until 0.10.0 such a
   // name threw inside the deployment-script check, and the client was shown
   // an internal error instead of a report.
   // Expected: a normal report for the three files.

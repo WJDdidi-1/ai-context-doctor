@@ -12,8 +12,8 @@ report.
   look at, and it read the first one anyway: the CLI exited with
   `TypeError: Cannot read properties of undefined (reading 'startsWith')`, and
   `scan_repository` over MCP returned an internal error instead of a report.
-  rollup/rollup is enough to hit it, with its stdin samples called `-` and
-  `-.js`. Such a name is now simply not a deployment script. Found by running
+  rollup/rollup is enough to hit it: its CLI test samples include files called
+  `-` and `-.js`. Such a name is now simply not a deployment script. Found by running
   the README's MCP configuration against real repositories through the MCP
   Inspector CLI.
 
