@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.WJDdidi-1/ai-context-doctor",
+  "title": "ai-context-doctor",
+  "description": "Read-only MCP server: flags repo files an AI coding agent can skip and suggests .aiignore rules",
+  "repository": {
+    "url": "https://github.com/WJDdidi-1/ai-context-doctor",
+    "source": "github"
+  },
+  "version": "0.10.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "ai-context-doctor",
+      "version": "0.10.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}
