@@ -122,6 +122,8 @@ In 0.9.0 the suggestions were all noise rules, and `--write` changed nothing at 
 
 Method, all 40 rows, the friction points and the mis-categorisations found on the way are in [the public repository study](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-21-public-repo-study.md).
 
+How it compares with repomix, gitingest, files-to-prompt and llm-context on five public repositories is in [the alternatives comparison](https://github.com/WJDdidi-1/ai-context-doctor/blob/main/docs/research/2026-12-26-alternatives-comparison.md).
+
 ## How to read it
 
 | Line | What it means |
