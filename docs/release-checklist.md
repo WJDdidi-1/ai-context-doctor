@@ -16,21 +16,62 @@ provenance attestation.
    ```
 
 2. Tag the merge commit — the version in `package.json` and the tag must agree, or the release
-   workflow stops before publishing:
+   workflow stops before publishing. Use a lightweight tag: an annotated one carries the tagger's
+   email address, and GitHub can refuse the push when that address is set to private.
 
    ```bash
-   git tag -a v0.1.1 -m "ai-context-doctor 0.1.1"
+   git tag v0.1.1
    git push origin v0.1.1
    ```
 
 3. Watch the run: `gh run watch`. It checks the tag against `package.json`, installs the packed
    tarball the way a user would, publishes, and creates the GitHub release.
 
-4. Verify the result the same way a stranger would:
+4. Verify the result the same way a stranger would. Give npm a fresh cache for the install: the
+   default one can still hold the previous metadata for a few minutes and quietly give you the
+   old version.
 
    ```bash
    npm view ai-context-doctor version
-   npx ai-context-doctor@latest --version
+   npm_config_cache="$(mktemp -d)" npx -y ai-context-doctor@latest --version
+   ```
+
+## After the run
+
+Two follow-ups live outside the release workflow. The first was missed once (a plugin release
+that never reached the index), so both are written down here.
+
+- **Add the version to `market/index.json`**, in its own PR: one entry at the front of the
+  package's `versions`, with the publish time from `npm view <package> time --json` (seconds,
+  UTC) and `engines.dsh` from the published `package.json`. The index lists three plugins:
+  `dsh-aiignore` from this repository, and `dsh-plugin-toolkit` and `dsh-plugin-example`, which
+  are released from their own repositories and need the same follow-up here.
+  `node scripts/check-market-index.mjs` validates the file; CI runs it too.
+- **If the release should also be what the MCP Registry installs**, set both `version` fields in
+  `server.json` to the released version and run the **Publish to MCP Registry** workflow by hand
+  (`workflow_dispatch`). The Registry entry does not move on its own.
+
+## Plugin release: `dsh-aiignore` in `plugin/`
+
+The same shape, with the plugin's own version, tag prefix and workflow.
+
+1. Bump `version` in `plugin/package.json` and bring `plugin/package-lock.json` in step
+   (`npm install --package-lock-only` inside `plugin/` — `npm ci` refuses a pair that disagrees).
+   Open a PR, get CI green, merge.
+2. Push a lightweight tag `plugin-v<version>` on the merge commit. `release-plugin.yml` checks it
+   against `plugin/package.json`.
+3. Before publishing, the workflow runs the plugin's suite three times: against the lowest core
+   version that the declared range allows, against the newest one inside the range (both fetched
+   from the registry), and against this commit's packed core. An install gets the first two, so a
+   range that no longer matches the code fails there instead of in a user's profile.
+4. In an empty directory (the install writes or edits `package.json` and the lockfile there),
+   verify with a fresh cache, then read which core came along:
+
+   ```bash
+   npm view dsh-aiignore version
+   npm_config_cache="$(mktemp -d)" npm install dsh-aiignore@latest
+   node -p "require('./node_modules/dsh-aiignore/package.json').dependencies['ai-context-doctor']"
+   node -p "require('./node_modules/ai-context-doctor/package.json').version"
    ```
 
 ## One-time setup (already done for this package)
