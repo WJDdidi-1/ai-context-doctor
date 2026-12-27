@@ -61,7 +61,7 @@ Run this before asking your coding agent to inspect a larger repo.
 
 输出正文目前是英文，命令行参数也一样；本文件解释每一行是什么意思。
 
-**力度（strength）**是不看 `.aiignore`、单靠它自己拦掉多少。默认是 3，`Balanced`：生成产物、锁文件、日志和超过 1 MB 的文件会被拦掉。扫描目录里的 `.aiignore.policy.json` 写着别的 `level` 时以它为准，比如 `{ "level": 1 }` 是 `Off`，这时只有 `.aiignore` 规则生效。没有对应的命令行选项。
+**力度（strength）**是不看 `.aiignore`、单靠它自己拦掉多少。默认是 3，`Balanced`：生成产物、锁文件、日志和超过 1 MB 的文件会被拦掉。二进制文件只按体积拦：没被这几类规则或 `.aiignore` 规则拦下、又没超过体积上限的图片、压缩包、字体，会算作到达模型。到达模型的二进制字节超过到达模型总字节的 1% 时，建议规则里会有它们——按扩展名从大到小、最多三条（`*.扩展名` 的通配会盖到非二进制文件时，改为逐个写路径）；只有你调用 `--write` 时才会写进 `.aiignore`。扫描目录里的 `.aiignore.policy.json` 写着别的 `level` 时以它为准，比如 `{ "level": 1 }` 是 `Off`，这时只有 `.aiignore` 规则生效。没有对应的命令行选项。
 
 ## 在真实仓库上
 
