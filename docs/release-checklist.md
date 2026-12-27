@@ -40,8 +40,9 @@ provenance attestation.
 
 ## After the run
 
-Two follow-ups live outside the release workflow. The first was missed once (a plugin release
-that never reached the index), so both are written down here.
+These follow-ups live outside the release workflow. Two of them were missed once each (a plugin
+release that never reached the index, and a release that got no GitHub Release), so they are
+written down here.
 
 - **Add the version to `market/index.json`**, in its own PR: one entry at the front of the
   package's `versions`, with the publish time from `npm view <package> time --json` (seconds,
@@ -52,6 +53,19 @@ that never reached the index), so both are written down here.
 - **If the release should also be what the MCP Registry installs**, set both `version` fields in
   `server.json` to the released version and run the **Publish to MCP Registry** workflow by hand
   (`workflow_dispatch`). The Registry entry does not move on its own.
+- **Create the GitHub Release for `dsh-plugin-toolkit` and `dsh-plugin-example` by hand.** Their
+  `publish.yml` only publishes to npm; unlike `release-plugin.yml` here, it creates no GitHub
+  Release. Take the notes from that repository's `CHANGELOG.md` entry for the version:
+
+  ```bash
+  gh release create plugin-v<version> -R WJDdidi-1/<repository> --title <version> --notes-file <file> --verify-tag --latest
+  ```
+
+  0.24.0 went out without one on 2026-12-25 and got it on 2026-12-27.
+- **`bag-gap-doctor` is published by hand** (`Publish to PyPI`, run from `main`). Tag the commit
+  you published from with a lightweight `v<version>` tag: nothing does that for you, and the PyPI
+  page does not say which commit a version was built from. 0.3.0 and 0.3.1 were tagged after the
+  fact on 2026-12-27.
 
 ## Plugin release: `dsh-aiignore` in `plugin/`
 
