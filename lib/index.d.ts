@@ -4,7 +4,14 @@
 
 export type NoiseCategory = 'build' | 'large' | 'lockfile' | 'log';
 
-export type BlockedCategory = NoiseCategory | 'review' | 'other';
+/**
+ * The categories a strength filters on: the noise categories, plus `binary`
+ * from strength 4 on. A binary file is never noise (its bytes are weighed by
+ * the binary term alone), so `binary` is not a `NoiseCategory`.
+ */
+export type LevelCategory = NoiseCategory | 'binary';
+
+export type BlockedCategory = LevelCategory | 'review' | 'other';
 
 export type LevelNumber = 1 | 2 | 3 | 4 | 5;
 
@@ -121,7 +128,8 @@ export interface Level {
   key: LevelKey;
   label: string;
   maxBytes: number;
-  categories: NoiseCategory[];
+  /** Since the binary category: strength 4 and 5 also list 'binary'. Strength 3 is unchanged. */
+  categories: LevelCategory[];
   note: string;
 }
 
@@ -241,7 +249,8 @@ export interface FoundPathExplanation {
   truncated: boolean;
   verdict: 'blocked' | 'not blocked';
   blocked: boolean;
-  category: NoiseCategory | null;
+  /** 'binary' where the strength lists that category and the file is binary by extension; null for a binary file at strength 3 and below. */
+  category: LevelCategory | null;
   reason: string | null;
   /** `binary` since 0.9.1: counted in the binary payloads term, not as context noise. `text-image` since 0.9.3: an `.svg` / `.eps` over 64 KB, in no term. */
   kind: 'noise' | 'review' | 'binary' | 'text-image' | 'ordinary';
@@ -366,11 +375,14 @@ export const LOCKFILES: Set<string>;
 
 export const LEVELS: Level[];
 
+/** Since the binary category: 'binary', the category strength 4 and 5 hold binary files back under. */
+export const BINARY_CATEGORY: 'binary';
+
 export const DEFAULT_LEVEL: number;
 
 export function levelFor(level: number): Level;
 
-export function levelBlocksCategory(level: Level, category: NoiseCategory): boolean;
+export function levelBlocksCategory(level: Level, category: LevelCategory): boolean;
 
 export function contextScore(input?: ContextScoreInput): ContextScoreResult;
 

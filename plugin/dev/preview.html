@@ -206,8 +206,8 @@ html[data-shot='1'] .preview-bar, html[data-shot='1'] #rail-note, html[data-shot
       { level: 1, key: 'off', label: 'Off', maxBytes: 0, categories: [], note: 'Nothing is filtered except your own rules.' },
       { level: 2, key: 'light', label: 'Light', maxBytes: 4194304, categories: ['build'], note: 'Skips generated output and files over 4 MB.' },
       { level: 3, key: 'balanced', label: 'Balanced', maxBytes: 1048576, categories: ['build', 'lockfile', 'log'], note: 'Skips generated output, lockfiles, logs and files over 1 MB. The recommended default.' },
-      { level: 4, key: 'strong', label: 'Strong', maxBytes: 262144, categories: ['build', 'lockfile', 'log'], note: 'Also skips files over 256 KB.' },
-      { level: 5, key: 'strict', label: 'Strict', maxBytes: 65536, categories: ['build', 'lockfile', 'log', 'large'], note: 'Also skips files over 64 KB.' }
+      { level: 4, key: 'strong', label: 'Strong', maxBytes: 262144, categories: ['build', 'lockfile', 'log', 'binary'], note: 'Also skips binary files and files over 256 KB.' },
+      { level: 5, key: 'strict', label: 'Strict', maxBytes: 65536, categories: ['build', 'lockfile', 'log', 'binary', 'large'], note: 'Skips binary files and files over 64 KB.' }
     ];
 
     // Scoring, mirrored from lib/rules.js so the bars show what the Host would

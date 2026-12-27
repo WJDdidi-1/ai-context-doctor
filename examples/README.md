@@ -50,4 +50,6 @@ Score impact: allowing it would not change what reaches the model (100/100).
 Both runs call the same classification, rule matching and strength checks that the scan and the Harness panel use.
 ```
 
+From strength 4 on a binary file is held back the same way, as a category of its own: the same call then says `Category: binary` and `Rule: strength 4 (Strong) skips binary files`. At the default strength 3 a binary file is held back by size alone.
+
 The script asserts those stable lines before it exits, so if the output stops matching this walkthrough it fails instead of printing stale instructions. `--json` works too: add it before `--explain` to get the same explanation as an object.

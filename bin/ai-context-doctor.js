@@ -109,7 +109,8 @@ function printHelp() {
   console.log('  How much is held back on its own, whatever the .aiignore rules say. It is read');
   console.log('  from .aiignore.policy.json in the scanned directory: { "level": 1 } is Off, where');
   console.log('  only .aiignore rules apply. Without that file it is 3, Balanced: generated output,');
-  console.log('  lockfiles, logs and files over 1 MB. There is no command-line option for it.');
+  console.log('  lockfiles, logs and files over 1 MB. Strength 4 and 5 also hold back binary files.');
+  console.log('  There is no command-line option for it.');
   console.log('');
   console.log('Examples:');
   console.log('  npx -y ai-context-doctor');

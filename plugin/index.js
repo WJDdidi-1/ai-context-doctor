@@ -16,6 +16,7 @@ import {
   noiseCategory,
   contextScore,
   isBinaryPath,
+  BINARY_CATEGORY,
   LEVELS,
   DEFAULT_LEVEL
 } from 'ai-context-doctor';
@@ -208,6 +209,19 @@ export function decideRead({ root, filePath, policy = 'deny', rules, level = DEF
       relativePath: inspected.relativePath,
       bytes: inspected.bytes,
       reason: `larger than the ${entry.label.toLowerCase()} limit (${formatBytes(entry.maxBytes)})`,
+      tokens: estimateTokens(inspected.bytes)
+    };
+  }
+
+  // Binary files are a category from strength 4 on, by extension alone. The
+  // size limit is asked first, as in the CLI report, so a binary file over the
+  // limit is refused for its size in both places.
+  if (levelBlocksCategory(entry, BINARY_CATEGORY) && isBinaryPath(inspected.relativePath)) {
+    return {
+      block: true,
+      relativePath: inspected.relativePath,
+      bytes: inspected.bytes,
+      reason: 'binary file, held back by this strength',
       tokens: estimateTokens(inspected.bytes)
     };
   }
