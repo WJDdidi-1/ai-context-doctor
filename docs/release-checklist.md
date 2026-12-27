@@ -15,6 +15,8 @@ provenance attestation.
    npm version patch --no-git-tag-version   # or minor / major
    ```
 
+   Keep `[skip ci]` out of every commit message in that PR. The squash commit carries all of them in its body, and GitHub cancels the release run when that string appears anywhere in the tagged commit's message. 0.10.2 had to be moved to a second merge for this reason.
+
 2. Tag the merge commit — the version in `package.json` and the tag must agree, or the release
    workflow stops before publishing. Use a lightweight tag: an annotated one carries the tagger's
    email address, and GitHub can refuse the push when that address is set to private.
