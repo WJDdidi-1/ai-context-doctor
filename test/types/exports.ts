@@ -1,6 +1,7 @@
 // Compile-only fixture: every value and type the package exports must resolve
 // through package.json's "exports" map. `npm test` runs tsc over this file.
 import {
+  BINARY_CATEGORY,
   CATEGORY_WEIGHTS,
   LOCKFILES,
   DEFAULT_LEVEL,
@@ -74,6 +75,7 @@ const plan = planAiignore({ existing: null, suggested: ['dist/'] });
 const rules: Set<string> = parseRules('dist/\n*.log\n');
 
 export const publicApi = {
+  BINARY_CATEGORY,
   CATEGORY_WEIGHTS,
   LOCKFILES,
   DEFAULT_LEVEL,

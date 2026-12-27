@@ -2,6 +2,21 @@
 
 Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.org/).
 
+## Unreleased
+
+- **Binary files are a category from strength 4 on.** `Strong` (4) and `Strict`
+  (5) now list `binary` next to build output, lockfiles and logs, so an image,
+  archive or font is held back whatever its size. In `blockedDetails` such a
+  file has `category: "binary"` and `levelReason: "category"`; one over the
+  size limit is still held back for its size first (`levelReason: "size"`).
+  A binary file is not noise: its bytes are weighed by the binary term only,
+  `classifyPath` returns no noise for it, and no `.aiignore` rule is suggested
+  for a binary file the strength already holds back. The read guard of the
+  Harness plugin refuses them the same way. A binary file whose name also
+  carries the review hint (`.env.png`) is binary there too, in the report and
+  in `--explain`. Strength 3 is unchanged and still holds binary files back by
+  size alone.
+
 ## 0.10.2
 
 Three diagnostic outputs said more than the numbers behind them. No score,

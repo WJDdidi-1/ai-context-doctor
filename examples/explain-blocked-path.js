@@ -8,6 +8,9 @@
 // lockfile blocked by the default strength; the second adds one `.aiignore`
 // line and shows that the exact rule is named in the explanation.
 //
+// From strength 4 on a binary file is held back the same way, as a category
+// of its own (`Category: binary`).
+//
 // No network, no install, no dependencies beyond Node.js 22+.
 
 const { spawnSync } = require('child_process');
