@@ -77,7 +77,7 @@ Size: 6.58 MB in 705 files · not scored: an agent reads a subset.
 
 AI Context Health: 83/100
   Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
-Status: Binary files dominate what reaches the model
+Status: Binary files are a large share of the repository's bytes, held back or not
 Where the points go:
   context noise          -3.9 / 60
   binary payloads         -13 / 20
@@ -137,7 +137,7 @@ Run this before asking your coding agent to inspect a larger repo.
 | `Blocked from the model` | 最多列出五个被挡的文件，以及各自的类别和做出决定的规则或力度阈值。超过五个时在下一行给出数量；完整列表在 `--json` 输出的 `blockedDetails` 里。 |
 | `Text-format image payloads over 64 KB` | 从 0.9.3 起，仅在存在时出现：当前力度下会到达模型、严格大于 64 KB 的 `.svg` 和 `.eps` 文件。它们是文本，所以不算二进制载荷；是图片，所以也不算噪音。只报告、从不计分，也不会为它们建议规则。完整清单在 `--json` 输出的 `textImagePayloads.list` 里。 |
 | `Where the points go` | 分数背后的各个计分项，低分因此可以解释。 |
-| `Status:` | 把最大的非零计分项翻译成一句话。只有该项失分达到上限的一半，才用强措辞（`Fixable noise found`、`Binary files dominate what reaches the model`）；不到一半时用 `A little fixable noise found` 或 `A few binary files reach the model`。噪音项为 0 时绝不会说噪音；不满 64 KB 或不满 5 个文件时显示 `Too little to judge`。 |
+| `Status:` | 把最大的非零计分项翻译成一句话。只有该项失分达到上限的一半，才用强措辞（`Fixable noise found`、`Binary files are a large share of the repository's bytes, held back or not`）；不到一半时用 `A little fixable noise found` 或 `Binary files are a small share of the repository's bytes, held back or not`。二进制那句说的是仓库自身的字节：不管文件有没有被规则或力度拦掉，都算在内；真正到达模型的是 `What reaches the model` 那个分数。噪音项为 0 时绝不会说噪音；不满 64 KB 或不满 5 个文件时显示 `Too little to judge`。 |
 | `Top context waste` | 体积最大的五个噪音来源，以及各自被标出来的原因。 |
 | `Review before sharing` | 看起来像凭证或部署脚本的文件。**工具没有说它们一定是密钥**，只是提醒你：把这个仓库贴进聊天窗口之前先看一眼。 |
 | `Suggested .aiignore` | 可以直接复制进忽略文件的行。工具不会替你写。 |
@@ -202,10 +202,13 @@ Path: package-lock.json
 Verdict: blocked
 Rule: strength 3 (Balanced) skips lockfiles
 Category: lockfile
-Size: 35.2 KB (~8342–11700 tokens)
+Size: 35.2 KB (~8,342–11,700 tokens, estimated from the bytes at 3.08–4.32 bytes per token)
 Why: lockfile
-Score impact: allowing it would cost 4 points (78/100 -> 74/100).
+Score impact: allowing it would cost 18 points (100/100 -> 82/100).
+Bytes reaching the model: 343,036 -> 379,072 if allowed (+36,036, this file).
 ```
+
+`Size:` 一行里的 token 区间是估算，不是数出来的：文件字节数除以每个 token 3.08–4.32 字节，这个比例是在 `docs/research/token-estimation.md` 里测出来的。从 0.10.2 起，`--explain` 还会把字节这一面单独印成一行。分数可能一动不动，而到达模型的字节却多了整个文件那么多；出现这种情况时这一行会直接说明（`The score does not move; the bytes do.`）。
 
 如果决定它的是 `.aiignore` 里的某一行，`Rule:` 会打印那一行，而不是力度。没被挡的路径会显示 `Verdict: not blocked`。未知路径会报错并以退出码 2 结束，不会悄悄说「没被挡」。加 `--json` 可以得到同样内容的结构化对象。
 
@@ -323,7 +326,7 @@ console.log(report.healthScore, report.topNoise);
 
 ## 在 MCP 客户端里用
 
-同一份扫描也是一个 MCP server：agent 可以自己来要报告，不用你把终端输出贴进对话。`ai-context-doctor mcp` 通过 stdio 启动，带两个只读工具：
+同一份扫描也是一个 MCP server：agent 可以自己来要报告，不用你把终端输出贴进对话。`ai-context-doctor mcp` 通过 stdio 启动，带两个只读工具（两者都带 `annotations.readOnlyHint: true` 注解）：
 
 - `scan_repository` 返回健康分、每个扣分项扣了多少、被挡住的文件（按类别计数，最多列前 20 个）和建议的 `.aiignore` 规则。可选的 `strength` 取 1 到 5，和 CLI 从 `.aiignore.policy.json` 里读的是同一组力度；不传就按策略文件来。
 - `explain_path` 解释单个文件，和 `--explain` 一样：它为什么被挡住，或者为什么放行。
@@ -398,7 +401,7 @@ dsh plugin --profile web add dsh-aiignore
 - 只有运行 `--write` 时才会改动仓库：它把建议的规则追加到 `.aiignore`；不带 `--write` 的扫描不会写任何文件。
 - 不是 `gitignore` 检查器：它看的是「AI 会读到什么」，不是「git 跟踪什么」，所以被 git 忽略的文件照样会出现。从 0.9.0 起，git 的答案是判断 `build/`、`dist/`、`coverage/` 成员的一项证据。
 - 不是密钥扫描器。`Review` 列表基于文件名，没有扩展名的 `id_rsa`、粘在 `config.js` 里的密钥都会漏掉。
-- 不统计 token，也不解析代码。分数是体积启发式：可以当真信号，不能当测量结果。
+- 不统计 token，也不解析代码。`--explain` 会打印一个 token 区间，但那是按文件字节数换算的估算，不是数出来的。分数是体积启发式：可以当真信号，不能当测量结果。
 - 没有通用配置文件。当前力度存在被扫描目录的 `.aiignore.policy.json` 里；扫描上限只能通过 API 和 Harness 插件设置。
 
 ## 常见问题

@@ -15,6 +15,18 @@ Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.
   Harness plugin refuses them the same way. Strength 3 is unchanged and still
   holds binary files back by size alone.
 
+## 0.10.2
+
+Three diagnostic outputs said more than the numbers behind them. No score,
+weight or threshold changes, and `--json` is the same document as in 0.10.1
+except for the `status` sentence, which is the first item below.
+
+- **The `Status:` line for binary files now describes the repository, not the model.** A report could say `Binary files dominate what reaches the model` and, a few lines below, list those same files under `Blocked from the model`. The term is the share of the repository's own bytes that sit in binary files, counted whether a rule or the strength holds the file back or not, so the line now says `Binary files are a large share of the repository's bytes, held back or not`, or `a small share` below half the ceiling. The same sentence is the `status` field of `--json` and of `scan_repository`.
+- **`--explain` prints the bytes next to the score.** Allowing a blocked file can leave "What reaches the model" on the same number while the bytes that reach the model grow by the file's size, and until 0.10.1 that read as `would not change what reaches the model`. Every `Score impact` block for a blocked file or a binary file now has a second line, here on the demo repository: `Bytes reaching the model: 343,036 -> 379,072 if allowed (+36,036, this file).`
+- **The token range on the `Size:` line has thousands separators and names its basis**: `Size: 35.2 KB (~8,342–11,700 tokens, estimated from the bytes at 3.08–4.32 bytes per token)`. The range was always the byte count divided by that measured range (`docs/research/token-estimation.md`), never a count; the README's "does not count tokens" bullet says so too now.
+- **Both MCP tools carry `annotations.readOnlyHint: true`**, so a client can see that they write nothing without parsing the description. `idempotentHint` and `openWorldHint` are left unset.
+- The `--explain` sample in the README and in `examples/README.md` is the CLI's real output again. It had stayed on older numbers (`cost 4 points (78/100 -> 74/100)` where the demo repository prints `18 points (100/100 -> 82/100)`).
+
 ## 0.10.1
 
 A crash fix. No score, weight or threshold changes, and nothing new in the

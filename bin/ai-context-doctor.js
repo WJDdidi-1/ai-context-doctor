@@ -4,9 +4,9 @@
 const fs = require('fs');
 const path = require('path');
 const packageInfo = require('../package.json');
-const { explainPath, formatBytes, writeAiignore, parseRules, readPolicy, levelFor } = require('../lib');
+const { formatBytes, writeAiignore, parseRules, readPolicy, levelFor } = require('../lib');
 // One walk feeds both the report and `--write` (it needs every scanned path).
-const { collectFiles, buildReportFrom, formatLimit } = require('../lib/scan');
+const { collectFiles, buildReportFrom, explainPathDetail, formatLimit, BYTES_PER_TOKEN } = require('../lib/scan');
 const { evaluateAiignore } = require('../lib/aiignore');
 
 const args = process.argv.slice(2);
@@ -184,7 +184,13 @@ function printTable(items, emptyMessage) {
   });
 }
 
-function printExplanation(result) {
+// An exact byte count with thousands separators (`2,262,054`). The reader of
+// `--explain` is comparing two numbers; `2.09 MB -> 4.25 MB` hides how much moved.
+function withSeparators(bytes) {
+  return String(bytes).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function printExplanation(result, reachesModel) {
   const category = result.category === null
     ? result.kind === 'review' ? 'none (review hint, not scored as noise)'
       : result.kind === 'binary' ? 'binary payloads (scored as a share of bytes; not context noise)'
@@ -197,8 +203,23 @@ function printExplanation(result) {
   console.log(`Verdict: ${result.verdict}`);
   console.log(`Rule: ${result.blocked ? result.rule.description : 'none — no .aiignore rule or strength cutoff matches this path'}`);
   console.log(`Category: ${category}`);
-  console.log(`Size: ${formatBytes(result.size)} (~${result.tokenEstimate.min}–${result.tokenEstimate.max} tokens)`);
+  // The token range is not counted: it is the byte size divided by the range
+  // lib/scan.js measures tokens with, and the line says so since 0.10.2.
+  console.log(`Size: ${formatBytes(result.size)} (~${withSeparators(result.tokenEstimate.min)}–${withSeparators(result.tokenEstimate.max)} tokens, estimated from the bytes at ${BYTES_PER_TOKEN.min}–${BYTES_PER_TOKEN.max} bytes per token)`);
   console.log(`Why: ${result.reason === null ? 'ordinary source file' : result.reason}`);
+
+  // The score and the bytes are two facts, printed as two lines since 0.10.2.
+  // Until 0.10.1 a blocked file whose allowance left the score alone read as
+  // if nothing would change ("would not change what reaches the model"), while
+  // the bytes that reach the model grew by the file's size.
+  const reachingBytesLine = (heldOrAllowed, whenTheScoreStays) => {
+    const reaches = reachesModel;
+    if (reaches === null || reaches === undefined) return;
+    const after = heldOrAllowed === 'held back' ? reaches.ifHeldBack : reaches.ifAllowed;
+    const moved = after - reaches.today;
+    const tail = whenTheScoreStays && moved !== 0 ? ' The score does not move; the bytes do.' : '';
+    console.log(`Bytes reaching the model: ${withSeparators(reaches.today)} -> ${withSeparators(after)} if ${heldOrAllowed} (${moved >= 0 ? '+' : '-'}${withSeparators(Math.abs(moved))}, this file).${tail}`);
+  };
 
   const { points, effectiveScore, effectiveScoreIfAllowed } = result.scoreImpact;
   if (result.blocked !== true && result.kind === 'binary') {
@@ -210,6 +231,7 @@ function printExplanation(result) {
     console.log(heldBackPoints > 0
       ? `A .aiignore rule that held it back would change what reaches the model by +${heldBackPoints} points (${effectiveScore}/100 -> ${effectiveScoreIfHeldBack}/100); AI Context Health stays at ${healthScore}/100, because it describes the repository's own files.`
       : `A .aiignore rule that held it back would not change what reaches the model (${effectiveScore}/100), and no rule changes AI Context Health (${healthScore}/100), because it describes the repository's own files.`);
+    reachingBytesLine('held back', heldBackPoints <= 0);
   } else if (result.blocked !== true && result.kind === 'text-image') {
     // Text, so it is in no term (0.9.3). Until 0.9.2 this said "ordinary
     // source file", which left a 900 KB export looking like a 2 KB source
@@ -221,10 +243,13 @@ function printExplanation(result) {
     console.log(`Score impact: none — it already reaches the model today (effective score ${effectiveScore}/100).`);
   } else if (points > 0) {
     console.log(`Score impact: allowing it would cost ${points} points (${effectiveScore}/100 -> ${effectiveScoreIfAllowed}/100).`);
+    reachingBytesLine('allowed', false);
   } else if (points < 0) {
     console.log(`Score impact: allowing it would raise what reaches the model by ${Math.abs(points)} points (${effectiveScore}/100 -> ${effectiveScoreIfAllowed}/100).`);
+    reachingBytesLine('allowed', false);
   } else {
     console.log(`Score impact: allowing it would not change what reaches the model (${effectiveScore}/100).`);
+    reachingBytesLine('allowed', true);
   }
   if (result.kind === 'text-image' && result.textImage !== null && result.textImage.heldBackFromLevel !== null) {
     // The size limits are the strengths' own: this names the first one that
@@ -249,7 +274,9 @@ function localRules() {
 const level = readPolicy(cwd);
 
 if (explainArg !== null) {
-  const explanation = explainPath(cwd, explainArg, { rules: localRules(), level });
+  // The text renderer also prints the byte side (`reachesModel`), which the
+  // `--json` document deliberately leaves out.
+  const { explanation, reachesModel } = explainPathDetail(cwd, explainArg, { rules: localRules(), level });
 
   if (explanation.found !== true) {
     const message = `${explainArg} is not a file in the scanned directory ${cwd}.`;
@@ -271,7 +298,7 @@ if (explainArg !== null) {
   if (jsonOutput) {
     fs.writeSync(1, `${JSON.stringify({ schemaVersion: SCHEMA_VERSION, ...explanation }, null, 2)}\n`);
   } else {
-    printExplanation(explanation);
+    printExplanation(explanation, reachesModel);
   }
   process.exit(0);
 }

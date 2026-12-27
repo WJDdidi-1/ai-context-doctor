@@ -75,7 +75,7 @@ Size: 6.58 MB in 705 files · not scored: an agent reads a subset.
 
 AI Context Health: 83/100
   Describes the repository's own content, whatever the strength; removing noise files from the repository is what raises it.
-Status: Binary files dominate what reaches the model
+Status: Binary files are a large share of the repository's bytes, held back or not
 Where the points go:
   context noise          -3.9 / 60
   binary payloads         -13 / 20
@@ -135,7 +135,7 @@ How it compares with repomix, gitingest, files-to-prompt and llm-context on five
 | `Blocked from the model` | Up to five blocked files, each with its category and the rule or strength cutoff that decided it. More than five are counted on the next line; the full list is `blockedDetails` in the `--json` output. |
 | `Text-format image payloads over 64 KB` | Since 0.9.3, and only when there is one: `.svg` and `.eps` files over 64 KB (strictly) that reach the model at this strength. Text, so not binary payloads; images, so not noise either. Reported, never scored, and no rule is suggested for them. The full list is `textImagePayloads.list` in the `--json` output. |
 | `Where the points go` | The terms behind the health score, so a low number is explainable instead of mysterious. |
-| `Status:` | The largest non-zero term in words. `Fixable noise found` and `Binary files dominate what reaches the model` only once that term has lost at least half its ceiling; below it, `A little fixable noise found` or `A few binary files reach the model`. It never says noise when the noise term is 0, and under 64 KB or 5 files it says `Too little to judge`. |
+| `Status:` | The largest non-zero term in words. `Fixable noise found` and `Binary files are a large share of the repository's bytes, held back or not` only once that term has lost at least half its ceiling; below it, `A little fixable noise found` or `Binary files are a small share of the repository's bytes, held back or not`. The binary sentence describes the repository's own bytes, counted whether a rule or the strength holds the file back or not; what actually reaches the model is the `What reaches the model` score. It never says noise when the noise term is 0, and under 64 KB or 5 files it says `Too little to judge`. |
 | `Top context waste` | The five biggest offenders with the reason each was flagged. |
 | `Review before sharing` | Files that look like credentials or deploy scripts. **The tool does not claim they are secret** — it says look before you paste the repo into a chat. |
 | `Suggested .aiignore` | Lines you can paste into an ignore file. Nothing is written for you. |
@@ -201,10 +201,18 @@ Path: package-lock.json
 Verdict: blocked
 Rule: strength 3 (Balanced) skips lockfiles
 Category: lockfile
-Size: 35.2 KB (~8342–11700 tokens)
+Size: 35.2 KB (~8,342–11,700 tokens, estimated from the bytes at 3.08–4.32 bytes per token)
 Why: lockfile
-Score impact: allowing it would cost 4 points (78/100 -> 74/100).
+Score impact: allowing it would cost 18 points (100/100 -> 82/100).
+Bytes reaching the model: 343,036 -> 379,072 if allowed (+36,036, this file).
 ```
+
+The token range on the `Size:` line is an estimate, not a count: the file's
+byte count divided by 3.08–4.32 bytes per token, the range measured in
+`docs/research/token-estimation.md`. Since 0.10.2 `--explain` also prints the
+byte side of the decision on its own line. The score can stay where it is
+while the bytes that reach the model grow by the whole file, and the line says
+so when that happens (`The score does not move; the bytes do.`).
 
 If a line in `.aiignore` decided it, the `Rule:` line prints that exact line
 instead of a strength. When a `!` line is what kept the path — for example
@@ -405,7 +413,7 @@ The package ships TypeScript declarations for every export, so the same import t
 
 ## Use it from an MCP client
 
-The same scan is also an MCP server, so an agent can ask for the report itself instead of you pasting terminal output into the chat. `ai-context-doctor mcp` starts it over stdio with two read-only tools:
+The same scan is also an MCP server, so an agent can ask for the report itself instead of you pasting terminal output into the chat. `ai-context-doctor mcp` starts it over stdio with two read-only tools, both advertised as such with `annotations.readOnlyHint: true`:
 
 - `scan_repository` returns the health score, what each scoring term lost, the files held back (counted by category, the first 20 listed) and the suggested `.aiignore` rules. An optional `strength` of 1 to 5 picks the same strengths the CLI reads from `.aiignore.policy.json`; left out, the policy file decides.
 - `explain_path` answers for one file, the same as `--explain`: why it is or is not held back.
@@ -514,7 +522,7 @@ Found a repo noise pattern AI Context Doctor should understand? Open a [context 
 - It changes your repository only when you run `--write`, which appends the suggested rules to `.aiignore`; a plain scan writes nothing.
 - It is not a `gitignore` linter: it looks at what an agent *would read*, not what git tracks, so ignored files still show up. Since 0.9.0 git's answer is one piece of evidence for `build/`, `dist/` and `coverage/` members.
 - It is not a secret scanner. The review list is a name heuristic; an `id_rsa` without an extension and a key pasted into `config.js` both slip through.
-- It does not count tokens or parse code. The score is a heuristic over names, sizes and git metadata — useful as a signal, not as a measurement.
+- It does not count tokens or parse code. `--explain` prints a token range, but that range is estimated from the file's byte size, not counted. The score is a heuristic over names, sizes and git metadata — useful as a signal, not as a measurement.
 - It does not have a general config file. The chosen strength lives in `.aiignore.policy.json` in the scanned directory; scan caps are available through the API and the Harness plugin only.
 
 ## FAQ
