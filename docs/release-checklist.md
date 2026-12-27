@@ -40,9 +40,9 @@ provenance attestation.
 
 ## After the run
 
-These follow-ups live outside the release workflow. Two of them were missed once each (a plugin
-release that never reached the index, and a release that got no GitHub Release), so they are
-written down here.
+These follow-ups live outside the release workflow. Three of them have been missed: a plugin
+release that never reached the index, a release that got no GitHub Release, and two
+`bag-gap-doctor` versions that were published without a git tag. They are written down here.
 
 - **Add the version to `market/index.json`**, in its own PR: one entry at the front of the
   package's `versions`, with the publish time from `npm view <package> time --json` (seconds,
@@ -55,13 +55,17 @@ written down here.
   (`workflow_dispatch`). The Registry entry does not move on its own.
 - **Create the GitHub Release for `dsh-plugin-toolkit` and `dsh-plugin-example` by hand.** Their
   `publish.yml` only publishes to npm; unlike `release-plugin.yml` here, it creates no GitHub
-  Release. Take the notes from that repository's `CHANGELOG.md` entry for the version:
+  Release. Take the notes from that repository's `CHANGELOG.md` entry for the version: copy the
+  `## <version>` section into a file and point `--notes-file` at it. The tag names differ:
+  `dsh-plugin-toolkit` releases from `plugin-v<version>`, `dsh-plugin-example` from `v<version>`.
 
   ```bash
-  gh release create plugin-v<version> -R WJDdidi-1/<repository> --title <version> --notes-file <file> --verify-tag --latest
+  gh release create plugin-v<version> -R WJDdidi-1/dsh-plugin-toolkit --title <version> --notes-file <file> --verify-tag --latest
+  gh release create v<version> -R WJDdidi-1/dsh-plugin-example --title <version> --notes-file <file> --verify-tag --latest
   ```
 
-  0.24.0 went out without one on 2026-12-25 and got it on 2026-12-27.
+  For 0.24.0 that was `plugin-v0.24.0` with the title `0.24.0`. It went out without a Release on
+  2026-12-25 and got it on 2026-12-27.
 - **`bag-gap-doctor` is published by hand** (`Publish to PyPI`, run from `main`). Tag the commit
   you published from with a lightweight `v<version>` tag: nothing does that for you, and the PyPI
   page does not say which commit a version was built from. 0.3.0 and 0.3.1 were tagged after the
