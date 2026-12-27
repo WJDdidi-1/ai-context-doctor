@@ -12,7 +12,7 @@ except for the `status` sentence, which is the first item below.
 - **`--explain` prints the bytes next to the score.** Allowing a blocked file can leave "What reaches the model" on the same number while the bytes that reach the model grow by the file's size, and until 0.10.1 that read as `would not change what reaches the model`. Every `Score impact` block for a blocked file or a binary file now has a second line, here on the demo repository: `Bytes reaching the model: 343,036 -> 379,072 if allowed (+36,036, this file).`
 - **The token range on the `Size:` line has thousands separators and names its basis**: `Size: 35.2 KB (~8,342–11,700 tokens, estimated from the bytes at 3.08–4.32 bytes per token)`. The range was always the byte count divided by that measured range (`docs/research/token-estimation.md`), never a count; the README's "does not count tokens" bullet says so too now.
 - **Both MCP tools carry `annotations.readOnlyHint: true`**, so a client can see that they write nothing without parsing the description. `idempotentHint` and `openWorldHint` are left unset.
-- The `--explain` sample in the README and in `examples/README.md` is the CLI's real output again. It had stayed on older numbers (`cost 4 points (78/100 -> 74/100)` where the demo repository prints `18 points (100/100 -> 82/100)`).
+- The `--explain` samples in the README and in `examples/README.md` are the CLI's real output again. The README had stayed on `cost 4 points (78/100 -> 74/100)` where the demo repository prints `18 points (100/100 -> 82/100)`, and `examples/README.md` on `21 points (100/100 -> 79/100)` where its example prints `60 points (100/100 -> 40/100)`.
 
 ## 0.10.1
 
