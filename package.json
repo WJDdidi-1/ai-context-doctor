@@ -12,6 +12,8 @@
     "example": "node examples/explain-blocked-path.js",
     "test": "node scripts/run-tests.js",
     "smoke": "node scripts/smoke-test.js",
+    "preflight": "node scripts/release-preflight.mjs",
+    "preflight:post": "node scripts/release-preflight.mjs --post",
     "pack:check": "npm pack --dry-run",
     "prepublishOnly": "npm run test && npm run smoke"
   },

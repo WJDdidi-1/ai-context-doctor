@@ -21,6 +21,8 @@ provenance attestation.
    workflow stops before publishing. Use a lightweight tag: an annotated one carries the tagger's
    email address, and GitHub can refuse the push when that address is set to private.
 
+   Before pushing the tag, run `npm run preflight -- --tag v<version>` from the commit you are about to tag. It checks the version files and changelog heading, the HEAD commit message for GitHub skip instructions, and the install/test order in both release workflows (`--range origin/main..HEAD` checks every commit in the release PR instead of only HEAD).
+
    ```bash
    git tag v0.1.1
    git push origin v0.1.1
@@ -37,6 +39,8 @@ provenance attestation.
    npm view ai-context-doctor version
    npm_config_cache="$(mktemp -d)" npx -y ai-context-doctor@latest --version
    ```
+
+   After npm and GitHub show the release, run `npm run preflight:post`. It checks the npm time and latest versions, the `market/index.json` entries, the plugins' GitHub Releases, and `server.json` against npm latest, and reminds you to run the Publish to MCP Registry workflow.
 
 ## After the run
 
@@ -78,8 +82,8 @@ The same shape, with the plugin's own version, tag prefix and workflow.
 1. Bump `version` in `plugin/package.json` and bring `plugin/package-lock.json` in step
    (`npm install --package-lock-only` inside `plugin/` — `npm ci` refuses a pair that disagrees).
    Open a PR, get CI green, merge.
-2. Push a lightweight tag `plugin-v<version>` on the merge commit. `release-plugin.yml` checks it
-   against `plugin/package.json`.
+2. Before pushing, run `npm run preflight -- --tag plugin-v<version>`. Then push a lightweight tag
+   `plugin-v<version>` on the merge commit. `release-plugin.yml` checks it against `plugin/package.json`.
 3. Before publishing, the workflow runs the plugin's suite three times: against the lowest core
    version that the declared range allows, against the newest one inside the range (both fetched
    from the registry), and against this commit's packed core. An install gets the first two, so a
@@ -93,6 +97,8 @@ The same shape, with the plugin's own version, tag prefix and workflow.
    node -p "require('./node_modules/dsh-aiignore/package.json').dependencies['ai-context-doctor']"
    node -p "require('./node_modules/ai-context-doctor/package.json').version"
    ```
+
+   `npm run preflight:post` also checks the plugin's npm version and its market index and GitHub Release entries.
 
 ## One-time setup (already done for this package)
 
