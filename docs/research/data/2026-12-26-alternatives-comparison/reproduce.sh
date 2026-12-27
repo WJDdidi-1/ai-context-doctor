@@ -1,5 +1,5 @@
 #!/bin/bash
-# Reproduces the measurements of ORCA-ACD-ALTERNATIVES-COMPARISON-R105-Z (original session 2026-12-26).
+# Reproduces the measurements of the 2026-12-26 alternatives comparison (original session 2026-12-26).
 # Pins: the tool versions and the five repo SHAs below. Everything runs under $OGP_BASE (default:
 # ${TMPDIR:-/tmp}/acd-alternatives-comparison; delete that directory first for a cold run). The clones are DATA: nothing runs inside them; each tool gets the
 # repo path as an argument from a neutral workdir. llm-context runs on scratch copies because its documented
@@ -119,7 +119,7 @@ __OGP_EOF__
 chmod +x "$OGP_BASE/scripts/extract.py"
 cat > "$OGP_BASE/scripts/build_rows.py" <<'__OGP_EOF__'
 #!/usr/bin/env python3
-"""Builds rows.json for ORCA-ACD-ALTERNATIVES-COMPARISON-R105-Z from the raw outputs recorded under $OGP_BASE.
+"""Builds rows.json for the 2026-12-26 alternatives comparison from the raw outputs recorded under $OGP_BASE.
 
 Every number in the output is read from files that the measurement commands wrote this session (out/, wd/, logs/).
 Qualitative dimensions (3-8) carry literal strings whose source is named in the `source` field:
@@ -394,7 +394,7 @@ for _row in rows:
             _row[_field] = _row[_field].replace(B + "/", "$OGP_BASE/")
 rows.sort(key=lambda x: (REPOS.index(x["repo"]), list(TOOLS).index(x["tool"]), x["dimension"]))
 doc = {
-    "task": "ORCA-ACD-ALTERNATIVES-COMPARISON-R105-Z",
+    "task": "2026-12-26-alternatives-comparison",
     "generated_at": subprocess.run(["date", "+%Y-%m-%dT%H:%M:%S%z"], capture_output=True, text=True).stdout.strip(),
     "build_mode": os.environ.get("OGP_BUILD_MODE", "original-session"),
     "original_session_window": {"start": "2026-12-26T20:09:02+0800", "collection_stopped": "2026-12-26T20:23:26+0800"},

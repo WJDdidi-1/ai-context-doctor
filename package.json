@@ -50,7 +50,9 @@
     "library",
     "aiignore",
     "context-window",
-    "token-budget"
+    "token-budget",
+    "mcp",
+    "mcp-server"
   ],
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
