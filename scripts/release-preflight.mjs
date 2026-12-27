@@ -193,14 +193,13 @@ export function checkWorkflow(root, relPath) {
   const read = readText(file);
   if (!read.ok) return fail(relPath, `cannot read workflow: ${read.error.message}`);
   const lines = read.text.replace(/\r/g, '').split('\n');
-  const installRe = /\bnpm\s+(?:ci|install)\b/;
   const testRe = /\b(?:npm\s+(?:test|pack|publish)|node\s+--test)\b/;
   let install = null;
   let test = null;
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
     if (/^\s*#/.test(line)) continue;
-    if (install === null && installRe.test(line)) install = { line: i + 1, text: line.trim() };
+    if (install === null && isInstallStepLine(line)) install = { line: i + 1, text: line.trim() };
     if (test === null && testRe.test(line)) test = { line: i + 1, text: line.trim() };
     if (install !== null && test !== null) break;
   }
@@ -213,6 +212,20 @@ export function checkWorkflow(root, relPath) {
     );
   }
   return pass(relPath, `install at line ${install.line} (${install.text}) before test/pack at line ${test.line} (${test.text})`);
+}
+
+// R3: `npm ci` always installs a workflow's own dependencies. `npm install`
+// only counts when it has no package arguments on that line: a line such as
+// `npm install "ai-context-doctor@$VERSION"` installs a test fixture, not the
+// runner's own dependencies. Any word after `npm install` that does not start
+// with `-` is therefore a package argument and disqualifies the line.
+function isInstallStepLine(line) {
+  if (/\bnpm\s+ci\b/.test(line)) return true;
+  const match = /\bnpm\s+install\b(.*)$/.exec(line);
+  if (!match) return false;
+  const rest = match[1].replace(/#.*$/, '');
+  const words = rest.trim().split(/\s+/).filter(Boolean);
+  return words.every((word) => word.startsWith('-'));
 }
 
 // R2: skip instructions in a commit message. Case-insensitive bracket tokens

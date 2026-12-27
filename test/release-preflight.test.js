@@ -250,6 +250,38 @@ test('workflow order: test before install fails and names release-plugin.yml', (
   assert.match(result.stdout, /\.github\/workflows\/release-plugin\.yml: install at line 6 .* must come before test\/pack at line 5/);
 });
 
+test('workflow order: npm install with package arguments is not an install step; existing release-plugin.yml passes', async (t) => {
+  const dir = makeFixture(t);
+  write(dir, '.github/workflows/release-plugin.yml', [
+    'name: Release plugin',
+    'jobs:',
+    '  publish:',
+    '    steps:',
+    '      - run: npm install --no-save --package-lock=false --no-audit --no-fund "ai-context-doctor@$VERSION"',
+    '      - run: npm test',
+    '',
+  ].join('\n'));
+  const result = runCli([], dir);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout, /\.github\/workflows\/release-plugin\.yml: no npm install\/ci command found/);
+
+  const { checkWorkflow } = await loadScript();
+  const actual = checkWorkflow(path.resolve(__dirname, '..'), '.github/workflows/release-plugin.yml');
+  assert.equal(actual.status, 'PASS', actual.message);
+
+  // A bare `npm install` (flags only, no package word) is still an install step.
+  write(dir, '.github/workflows/release-plugin.yml', [
+    'name: Release plugin',
+    'jobs:',
+    '  publish:',
+    '    steps:',
+    '      - run: npm install --no-audit --no-fund',
+    '      - run: npm test',
+    '',
+  ].join('\n'));
+  assert.equal(runCli([], dir).status, 0);
+});
+
 test('--tag checks nonexistent tags against HEAD and existing tags at their commit', (t) => {
   const dir = makeFixture(t);
   const pass = runCli(['--tag', 'v1.2.3'], dir);
