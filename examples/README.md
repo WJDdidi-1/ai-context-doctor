@@ -29,9 +29,10 @@ Path: package-lock.json
 Verdict: blocked
 Rule: strength 3 (Balanced) skips lockfiles
 Category: lockfile
-Size: 363 B (~84–118 tokens)
+Size: 363 B (~84–118 tokens, estimated from the bytes at 3.08–4.32 bytes per token)
 Why: lockfile
-Score impact: allowing it would cost 21 points (100/100 -> 79/100).
+Score impact: allowing it would cost 60 points (100/100 -> 40/100).
+Bytes reaching the model: 59 -> 422 if allowed (+363, this file).
 
 2. After adding "src/index.js" to .aiignore, the exact rule is reported:
 
@@ -43,9 +44,10 @@ Path: src/index.js
 Verdict: blocked
 Rule: .aiignore rule "src/index.js"
 Category: none (not context noise)
-Size: 59 B (~14–19 tokens)
+Size: 59 B (~14–19 tokens, estimated from the bytes at 3.08–4.32 bytes per token)
 Why: ordinary source file
 Score impact: allowing it would not change what reaches the model (100/100).
+Bytes reaching the model: 13 -> 72 if allowed (+59, this file). The score does not move; the bytes do.
 
 Both runs call the same classification, rule matching and strength checks that the scan and the Harness panel use.
 ```

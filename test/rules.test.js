@@ -43,8 +43,8 @@ test('the status names the largest non-zero term and never says noise without no
 
   assert.equal(statusFor(term(0, 0, 0), big), 'Looks clean for an AI coding agent');
   // 0.8.0 said "Too much noise" for the three below, when every point went elsewhere.
-  assert.equal(statusFor(term(0, 9, 0), big), 'A few binary files reach the model');
-  assert.equal(statusFor(term(4, 9, 0), big), 'A few binary files reach the model');
+  assert.equal(statusFor(term(0, 9, 0), big), 'Binary files are a small share of the repository\'s bytes, held back or not');
+  assert.equal(statusFor(term(4, 9, 0), big), 'Binary files are a small share of the repository\'s bytes, held back or not');
   assert.equal(statusFor(term(0, 0, 5), big), 'A suggested rule would remove a few avoidable files');
   // Never "Looks clean" while a rule counts toward the actionable term.
   assert.notEqual(statusFor(term(0, 0, 5), big), 'Looks clean for an AI coding agent');
@@ -61,8 +61,8 @@ test('the wording is strong only once the largest term has lost half its ceiling
   const table = [
     [term(30, 0, 0), 'Fixable noise found'],
     [term(29.9, 0, 0), 'A little fixable noise found'],
-    [term(0, 10, 0), 'Binary files dominate what reaches the model'],
-    [term(0, 9.9, 0), 'A few binary files reach the model'],
+    [term(0, 10, 0), 'Binary files are a large share of the repository\'s bytes, held back or not'],
+    [term(0, 9.9, 0), 'Binary files are a small share of the repository\'s bytes, held back or not'],
     [term(0, 0, 7.5), 'Suggested rules would remove avoidable files'],
     [term(0, 0, 7.4), 'A suggested rule would remove a few avoidable files']
   ];

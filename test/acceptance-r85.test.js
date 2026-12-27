@@ -166,11 +166,11 @@ test('S3: suggested .aiignore lines never cover a file the scan lets through', (
 test('S1: the status of the 40-repository study is re-derived from the terms — django, golang/go, spring-boot no longer "dominate"', () => {
   // Lost points from the stored reports of 4bdd56c (aggregate.csv).
   const table = [
-    ['django/django', 0, 4.1, 0, 'A few binary files reach the model'],
-    ['golang/go', 0, 3.6, 0, 'A few binary files reach the model'],
-    ['spring-projects/spring-boot', 0, 0.7, 0, 'A few binary files reach the model'],
+    ['django/django', 0, 4.1, 0, 'Binary files are a small share of the repository\'s bytes, held back or not'],
+    ['golang/go', 0, 3.6, 0, 'Binary files are a small share of the repository\'s bytes, held back or not'],
+    ['spring-projects/spring-boot', 0, 0.7, 0, 'Binary files are a small share of the repository\'s bytes, held back or not'],
     ['facebook/react', 31.7, 14.3, 0, 'Fixable noise found'],
-    ['angular/angular', 9.5, 20, 0, 'Binary files dominate what reaches the model']
+    ['angular/angular', 9.5, 20, 0, 'Binary files are a large share of the repository\'s bytes, held back or not']
   ];
   for (const [name, noise, binary, actionable, expected] of table) {
     const status = statusFor([

@@ -109,7 +109,7 @@ test('defect 1: a folder that is mostly binaries is called that, not noisy', (t)
 
   const report = json(root);
   assert.ok(report.scoreLost > 0);
-  assert.equal(statusLine(text(root)), 'Status: Binary files dominate what reaches the model');
+  assert.equal(statusLine(text(root)), 'Status: Binary files are a large share of the repository\'s bytes, held back or not');
 });
 
 test('defect 1: with noise present the status says so and names it fixable', (t) => {
