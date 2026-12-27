@@ -274,6 +274,123 @@ test('constraint 5: MCP scan_repository counts binary files under `binary` at st
   assert.notEqual(cli.blockedFiles, at4.blockedFiles);
 });
 
+// Binary files whose names also carry the review hint (an environment-like
+// name). From strength 4 on they are held back as binary files, and every
+// surface has to say so: until the fix the report said `binary`, `--explain`
+// said "skips review" and the grouped view counted them under `review`.
+const namedBinaries = {
+  'src/app.js': text(50 * KB),
+  '.env': text(1024),
+  '.env.png': Buffer.alloc(10 * KB, 1),
+  '.env.example.png': Buffer.alloc(8 * KB, 2)
+};
+const heldBackAsBinary = 'binary file by extension: held back by the strength, so it does not reach the model';
+
+test('review-named binaries: at strength 4 and 5 the report, the grouped view and both forms of --explain say binary', (t) => {
+  const dir = fixture(t, namedBinaries);
+  for (const level of [4, 5]) {
+    const label = level === 4 ? 'Strong' : 'Strict';
+    setLevel(dir, level);
+    const report = reportOf(dir, level);
+    for (const [file, bytes] of [['.env.png', 10 * KB], ['.env.example.png', 8 * KB]]) {
+      assert.deepEqual(detailOf(report, file), {
+        path: file, bytes, reason: null, category: 'binary', rule: null, matchedRule: null,
+        blockedBy: 'level', source: 'level', level, levelLabel: label, levelReason: 'category'
+      }, `${file} at strength ${level}`);
+      const group = report.blocked.find((item) => item.files.some((entry) => entry.path === file));
+      assert.equal(group.category, 'binary', `${file} at strength ${level}`);
+      assert.deepEqual(group.categories, ['binary'], `${file} at strength ${level}`);
+    }
+    // The plain review hint next to them is what it was: a hint, never held back.
+    assert.equal(detailOf(report, '.env'), undefined);
+
+    const screen = run([dir, '--explain', '.env.png'], dir);
+    assert.equal(screen.status, 0, screen.stderr);
+    assert.match(screen.stdout, /^Verdict: blocked$/m);
+    assert.match(screen.stdout, new RegExp(`^Rule: strength ${level} \\(${label}\\) skips binary files$`, 'm'));
+    assert.match(screen.stdout, /^Category: binary$/m);
+    assert.match(screen.stdout, new RegExp(`^Why: ${heldBackAsBinary}$`, 'm'));
+    assert.doesNotMatch(screen.stdout, /skips review|environment-like file/);
+
+    const json = JSON.parse(run([dir, '--json', '--explain', '.env.png'], dir).stdout);
+    assert.equal(json.verdict, 'blocked');
+    assert.equal(json.category, 'binary');
+    assert.equal(json.kind, 'binary');
+    assert.equal(json.binary, true);
+    assert.equal(json.reason, heldBackAsBinary);
+    assert.deepEqual(json.rule, { source: 'strength', rule: 'category binary', description: `strength ${level} (${label}) skips binary files` });
+
+    const hint = JSON.parse(run([dir, '--json', '--explain', '.env'], dir).stdout);
+    assert.equal(hint.kind, 'review');
+    assert.equal(hint.binary, false);
+    assert.equal(hint.verdict, 'not blocked');
+  }
+});
+
+test('review-named binaries: MCP scan_repository counts them under `binary` at strength 4 and 5', async (t) => {
+  const dir = fixture(t, namedBinaries);
+  const [{ Client }, { InMemoryTransport }] = await Promise.all([
+    import('@modelcontextprotocol/sdk/client/index.js'),
+    import('@modelcontextprotocol/sdk/inMemory.js')
+  ]);
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  const server = await mcp.createMcpServer({ root: dir, version: 'test' });
+  const client = new Client({ name: 'test-client', version: '1.0.0' });
+  await server.connect(serverSide);
+  t.after(() => Promise.all([client.close(), server.close()]));
+  await client.connect(clientSide);
+
+  const call = async (args) => {
+    const result = await client.callTool({ name: 'scan_repository', arguments: args }, undefined, { timeout: 30000 });
+    return JSON.parse(result.content.map((item) => item.text).join(''));
+  };
+
+  for (const strength of [4, 5]) {
+    const scanned = await call({ strength });
+    assert.equal(scanned.blockedByCategory.binary, 2, `strength ${strength}`);
+    assert.equal(scanned.blockedByCategory.review, undefined, `strength ${strength}`);
+    for (const file of ['.env.png', '.env.example.png']) {
+      assert.equal(scanned.blocked.find((item) => item.path === file).category, 'binary', `${file} at strength ${strength}`);
+    }
+  }
+  const at3 = await call({ strength: 3 });
+  assert.equal(at3.blockedByCategory.binary, undefined);
+  assert.equal(at3.blocked.find((item) => item.path === '.env.png'), undefined);
+});
+
+test('review-named binaries: strength 3 is as before, a review hint that reaches the model', (t) => {
+  const dir = fixture(t, { ...namedBinaries, 'docs/env-big.png': Buffer.alloc(1500 * KB, 3) });
+  setLevel(dir, 3);
+  const report = reportOf(dir, 3);
+  // Under the limit: not held back, so no entry at all.
+  assert.equal(detailOf(report, '.env.png'), undefined);
+  assert.equal(detailOf(report, '.env.example.png'), undefined);
+  assert.equal(report.blocked.find((item) => item.files.some((entry) => entry.path === '.env.png')), undefined);
+  // Over the limit: held back for its size, and `large` as on main.
+  assert.deepEqual(detailOf(report, 'docs/env-big.png'), {
+    path: 'docs/env-big.png', bytes: 1500 * KB, reason: null, category: 'large', rule: null, matchedRule: null,
+    blockedBy: 'level', source: 'level', level: 3, levelLabel: 'Balanced', levelReason: 'size', limitBytes: 1024 * KB
+  });
+
+  const screen = run([dir, '--explain', '.env.png'], dir);
+  assert.equal(screen.status, 0, screen.stderr);
+  assert.match(screen.stdout, /^Verdict: not blocked$/m);
+  assert.match(screen.stdout, /^Rule: none — no \.aiignore rule or strength cutoff matches this path$/m);
+  assert.match(screen.stdout, /^Category: none \(review hint, not scored as noise\)$/m);
+  assert.match(screen.stdout, /^Why: environment-like file$/m);
+
+  const json = JSON.parse(run([dir, '--json', '--explain', '.env.png'], dir).stdout);
+  assert.deepEqual(
+    { verdict: json.verdict, category: json.category, kind: json.kind, binary: json.binary, reason: json.reason, rule: json.rule },
+    { verdict: 'not blocked', category: null, kind: 'review', binary: false, reason: 'environment-like file', rule: null }
+  );
+  // The same file over the limit keeps the wording main has.
+  const big = run([dir, '--explain', 'docs/env-big.png'], dir).stdout;
+  assert.match(big, /^Rule: strength 3 \(Balanced\) skips files over 1\.00 MB$/m);
+  assert.match(big, /^Category: binary payloads \(scored as a share of bytes; not context noise\)$/m);
+  assert.match(big, /^Why: binary payload by extension: counted in the binary payloads term, not as context noise$/m);
+});
+
 test('constraint 6: the extension alone decides, the content is never read', (t) => {
   const dir = fixture(t, {
     'src/app.js': text(100 * KB),
@@ -362,13 +479,14 @@ test('constraint 8: the notes, the help and both READMEs say that strength 4 and
   assert.match(lib.LEVELS[4].note, /binary files/);
   assert.doesNotMatch(lib.LEVELS[2].note, /binary/);
 
-  // English and Chinese say the same thing, sentence for sentence.
+  // English and Chinese say the same thing, sentence for sentence. The
+  // "size alone" sentence is scoped to strength 3: from 4 on it is not true.
   const english = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const chinese = fs.readFileSync(path.join(root, 'docs/README.zh-CN.md'), 'utf8');
-  assert.match(english, /From strength 4 and 5 \(`Strong`, `Strict`\) on, binary files are a category of their own/);
-  assert.match(english, /strength 3 still holds them back by size alone/);
-  assert.match(chinese, /力度 4、5（`Strong`、`Strict`）起，二进制文件单独算一类/);
-  assert.match(chinese, /力度 3 仍然只按体积拦/);
+  assert.match(english, /Through strength 3, binary files are held back by size alone: an image, archive or font that is under the limit, and not covered by one of those categories or a `\.aiignore` rule, counts as reaching the model\. At strength 4 and 5 \(`Strong`, `Strict`\), binary files are a category of their own, held back like build output, lockfiles and logs whatever their size\./);
+  assert.doesNotMatch(english, /From strength 4 and 5/);
+  assert.match(chinese, /力度 3 及以下时，二进制文件只按体积拦：没被这几类规则或 `\.aiignore` 规则拦下、又没超过体积上限的图片、压缩包、字体，会算作到达模型。力度 4、5（Strong、Strict）时，二进制文件单独算一类，和生成产物、锁文件、日志一样不论大小都会被拦掉。/);
+  assert.doesNotMatch(chinese, /力度 3 仍然只按体积拦/);
   // The CLI help and the MCP tool description say it too.
   const help = lf(spawnSync(process.execPath, [bin, '--help'], { encoding: 'utf8' }).stdout);
   assert.match(help, /Strength 4 and 5 also hold back binary files\./);

@@ -59,6 +59,23 @@ test('strength 1 to 3, and the default, still let a binary file through', (t) =>
   assert.equal(decideRead({ root, filePath: 'docs/logo.png' }).block, false);
 });
 
+test('a binary file with an environment-like name gets the same answer as the CLI report: refused at 4 and 5, let through at 3', (t) => {
+  const root = fixture(t, { ...files, '.env.png': 'x'.repeat(4000), '.env.example.png': 'x'.repeat(3000) });
+  // Strength 3 holds binary files back by size alone, category or not.
+  for (const level of [1, 2, 3]) {
+    assert.equal(decideRead({ root, filePath: '.env.png', level }).block, false, `strength ${level}`);
+  }
+  if (!hasBinaryCategory) return;
+  for (const level of [4, 5]) {
+    for (const file of ['.env.png', '.env.example.png']) {
+      const decision = decideRead({ root, filePath: file, level });
+      assert.equal(decision.block, true, `${file} at strength ${level}`);
+      assert.equal(decision.reason, 'binary file, held back by this strength', `${file} at strength ${level}`);
+    }
+    assert.match(formatDenial(decideRead({ root, filePath: '.env.png', level })), /Skipped \.env\.png \([^)]*, binary file, held back by this strength\)/);
+  }
+});
+
 test('a binary file over the size limit is refused for its size, as the CLI report has it', (t) => {
   const root = fixture(t, { 'big.png': Buffer.alloc(300 * 1024, 1) });
   const decision = decideRead({ root, filePath: 'big.png', level: 4 });

@@ -12,8 +12,10 @@ Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.
   A binary file is not noise: its bytes are weighed by the binary term only,
   `classifyPath` returns no noise for it, and no `.aiignore` rule is suggested
   for a binary file the strength already holds back. The read guard of the
-  Harness plugin refuses them the same way. Strength 3 is unchanged and still
-  holds binary files back by size alone.
+  Harness plugin refuses them the same way. A binary file whose name also
+  carries the review hint (`.env.png`) is binary there too, in the report and
+  in `--explain`. Strength 3 is unchanged and still holds binary files back by
+  size alone.
 
 ## 0.10.2
 
