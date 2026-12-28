@@ -23,7 +23,7 @@ if (args[0] === 'mcp') {
   console.error('  npx -y ai-context-doctor-mcp [directory]');
   console.error('  npx -y ai-context-doctor@0.10.2 mcp [directory]');
   console.error('');
-  console.error('The second command is the 0.10.x fallback while the new package is not on npm yet. The scan itself is unchanged: npx -y ai-context-doctor [directory]');
+  console.error('The second command keeps the old entry point on 0.10.x. The scan itself is unchanged: npx -y ai-context-doctor [directory]');
   process.exit(1);
   return;
 }

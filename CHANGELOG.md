@@ -4,7 +4,7 @@ Notable changes to `ai-context-doctor`. Versions follow [SemVer](https://semver.
 
 ## 0.11.0
 
-- **Breaking: the `mcp` subcommand moved to the separate `ai-context-doctor-mcp` package.** The core package no longer ships the official MCP SDK or starts the server itself. Use `npx -y ai-context-doctor-mcp [directory]` once that package is published, or the 0.10.x fallback `npx -y ai-context-doctor@0.10.2 mcp [directory]` while the new package is not on npm yet; `npx -y ai-context-doctor mcp` now prints a migration notice and exits non-zero instead of starting a server. The core package is back to zero runtime dependencies (`@modelcontextprotocol/sdk` is a devDependency for the tests only), and the new package's first publish is still pending.
+- **Breaking: the `mcp` subcommand moved to the separate `ai-context-doctor-mcp` package.** The core package no longer ships the official MCP SDK or starts the server itself. Use `npx -y ai-context-doctor-mcp [directory]`, or the 0.10.x fallback `npx -y ai-context-doctor@0.10.2 mcp [directory]`; `npx -y ai-context-doctor mcp` now prints a migration notice and exits non-zero instead of starting a server. The core package is back to zero runtime dependencies (`@modelcontextprotocol/sdk` is a devDependency for the tests only).
 - **Binary files are a category from strength 4 on.** `Strong` (4) and `Strict`
   (5) now list `binary` next to build output, lockfiles and logs, so an image,
   archive or font is held back whatever its size. In `blockedDetails` such a
