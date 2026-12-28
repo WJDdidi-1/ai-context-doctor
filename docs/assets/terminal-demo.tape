@@ -1,6 +1,6 @@
 # Terminal demo for the first screen of README.md and docs/README.zh-CN.md.
 #
-# What is recorded: the published ai-context-doctor@0.9.1, fetched by npx from
+# What is recorded: the published ai-context-doctor@0.11.0, fetched by npx from
 # the npm registry, run on an unmodified shallow clone of
 # https://github.com/jqlang/jq at 9ec630989563aa53c5f9f3af31f82c07cba7b926.
 # The two commands are typed and run for real; nothing in their output is
@@ -18,7 +18,7 @@
 # the directory that holds the clone (VHS 2.0.0 does not expand the variable
 # itself; the shell does) and clear the screen, so the recording opens on an
 # empty prompt and no local path is shown. Run the scan once before recording
-# so npm already has 0.9.1 in its cache; the capture then does not include the
+# so npm already has 0.11.0 in its cache; the capture then does not include the
 # download.
 
 Output docs/assets/terminal-demo.gif
@@ -36,9 +36,9 @@ Ctrl+L
 Show
 
 Type "cd jq" Enter
-Type "npx -y ai-context-doctor@0.9.1" Enter
+Type "npx -y ai-context-doctor@0.11.0" Enter
 Sleep 12s
 
 Ctrl+L
-Type "npx -y ai-context-doctor@0.9.1 --explain docs/Pipfile.lock" Enter
+Type "npx -y ai-context-doctor@0.11.0 --explain docs/Pipfile.lock" Enter
 Sleep 9s
