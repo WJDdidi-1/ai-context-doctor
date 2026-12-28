@@ -413,7 +413,7 @@ The package ships TypeScript declarations for every export, so the same import t
 
 ## Use it from an MCP client
 
-The same scan is also an MCP server, so an agent can ask for the report itself instead of you pasting terminal output into the chat. `ai-context-doctor mcp` starts it over stdio with two read-only tools, both advertised as such with `annotations.readOnlyHint: true`:
+The same scan is also an MCP server, so an agent can ask for the report itself instead of you pasting terminal output into the chat. `ai-context-doctor-mcp` starts it over stdio with two read-only tools, both advertised as such with `annotations.readOnlyHint: true`:
 
 - `scan_repository` returns the health score, what each scoring term lost, the files held back (counted by category, the first 20 listed) and the suggested `.aiignore` rules. An optional `strength` of 1 to 5 picks the same strengths the CLI reads from `.aiignore.policy.json`; left out, the policy file decides.
 - `explain_path` answers for one file, the same as `--explain`: why it is or is not held back.
@@ -427,7 +427,7 @@ Any client that starts a server from a `command` and `args` can run it. Claude D
   "mcpServers": {
     "ai-context-doctor": {
       "command": "npx",
-      "args": ["-y", "ai-context-doctor", "mcp", "--root", "/path/to/your/repo"]
+      "args": ["-y", "ai-context-doctor-mcp", "--root", "/path/to/your/repo"]
     }
   }
 }
@@ -441,17 +441,17 @@ VS Code, in `mcp.json`, lists each server under `servers`:
     "ai-context-doctor": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "ai-context-doctor", "mcp", "--root", "/path/to/your/repo"]
+      "args": ["-y", "ai-context-doctor-mcp", "--root", "/path/to/your/repo"]
     }
   }
 }
 ```
 
-The directory you pass is the root: `path` arguments resolve against it, and anything outside is refused. Either form takes it, on the command line too: `npx -y ai-context-doctor mcp [directory]`, or `--root <directory>` as in the configs above. Without a directory the root is the working directory the client happens to start the server in, which is not always the repository you meant.
+The directory you pass is the root: `path` arguments resolve against it, and anything outside is refused. Either form takes it, on the command line too: `npx -y ai-context-doctor-mcp [directory]`, or `--root <directory>` as in the configs above. Without a directory the root is the working directory the client happens to start the server in, which is not always the repository you meant. On 0.10.x the same server is `npx -y ai-context-doctor mcp [directory]`; 0.11.0 moved the subcommand to the new package, and the old form now only prints a migration notice.
 
 The server and the CLI share one library, so the numbers agree; the server's tests compare the two on the demo repository. The server itself is exercised over stdio with the official SDK client. The three app configs above follow each app's documented format and have not been run inside those apps.
 
-Starting the server pulls in the package's one runtime dependency, the official `@modelcontextprotocol/sdk`.
+The core package has no runtime dependencies; the separate `ai-context-doctor-mcp` package carries the official `@modelcontextprotocol/sdk`.
 
 ## DeepSeek Harness plugin
 

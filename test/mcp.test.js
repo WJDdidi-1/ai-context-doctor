@@ -1,6 +1,7 @@
 'use strict';
 
-// The MCP server (lib/mcp.js, started with `ai-context-doctor mcp`) answers
+// The MCP server (lib/mcp.js, started by the separate `ai-context-doctor-mcp`
+// package with an injected SDK) answers
 // with the same numbers and the same explanations as the CLI, refuses every
 // path outside its root, and writes nothing. One test drives it over a real
 // stdio pipe with the SDK's own client; the rest go through the in-memory
@@ -27,6 +28,29 @@ const cliJson = (args) => {
   return JSON.parse(result.stdout);
 };
 
+async function serverSdk() {
+  const [{ Server }, { ListToolsRequestSchema, CallToolRequestSchema }, { StdioServerTransport }] = await Promise.all([
+    import('@modelcontextprotocol/sdk/server/index.js'),
+    import('@modelcontextprotocol/sdk/types.js'),
+    import('@modelcontextprotocol/sdk/server/stdio.js')
+  ]);
+  return { Server, ListToolsRequestSchema, CallToolRequestSchema, StdioServerTransport };
+}
+
+function serverScript(args) {
+  const mcpPath = path.join(root, 'lib', 'mcp.js');
+  return `(async () => {
+    const [{ Server }, types, { StdioServerTransport }] = await Promise.all([
+      import('@modelcontextprotocol/sdk/server/index.js'),
+      import('@modelcontextprotocol/sdk/types.js'),
+      import('@modelcontextprotocol/sdk/server/stdio.js')
+    ]);
+    await require(${JSON.stringify(mcpPath)}).run(${JSON.stringify(args)}, {
+      sdk: { Server, ListToolsRequestSchema: types.ListToolsRequestSchema, CallToolRequestSchema: types.CallToolRequestSchema, StdioServerTransport }
+    });
+  })().catch((error) => { console.error(error.message); process.exit(1); });`;
+}
+
 // A client joined to a server for one root over the in-memory transport.
 async function connected(options = {}) {
   const [{ Client }, { InMemoryTransport }] = await Promise.all([
@@ -34,7 +58,7 @@ async function connected(options = {}) {
     import('@modelcontextprotocol/sdk/inMemory.js')
   ]);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  const server = await mcp.createMcpServer({ root: demo, version: 'test', ...options });
+  const server = mcp.createMcpServer({ root: demo, version: 'test', sdk: await serverSdk(), ...options });
   const client = new Client({ name: 'test-client', version: '1.0.0' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
   return { client, server };
@@ -131,7 +155,7 @@ test('scan_repository lists at most 20 held-back files and says when it left som
     fs.mkdirSync(path.join(parent, `logs-${index}`), { recursive: true });
     fs.writeFileSync(path.join(parent, `logs-${index}`, 'run.log'), 'line\n');
   }
-  const server = await mcp.createMcpServer({ root: parent, version: 'test' });
+  const server = mcp.createMcpServer({ root: parent, version: 'test', sdk: await serverSdk() });
   t.after(() => server.close());
   const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
   const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
@@ -158,7 +182,7 @@ test('scan_repository answers for a repository that keeps a file named `-`', asy
   fs.writeFileSync(path.join(root, 'samples', '-'), 'x\n');
   fs.writeFileSync(path.join(root, 'samples', '-.js'), 'export default 1;\n');
   fs.writeFileSync(path.join(root, 'index.js'), 'export default 0;\n');
-  const server = await mcp.createMcpServer({ root, version: 'test' });
+  const server = mcp.createMcpServer({ root, version: 'test', sdk: await serverSdk() });
   t.after(() => server.close());
   const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
   const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
@@ -315,7 +339,7 @@ test('over stdio: the SDK client starts the server and runs initialize, tools/li
     import('@modelcontextprotocol/sdk/client/stdio.js')
   ]);
   const before = snapshot(demo);
-  const transport = new StdioClientTransport({ command: process.execPath, args: [bin, 'mcp', '--root', demo] });
+  const transport = new StdioClientTransport({ command: process.execPath, args: ['-e', serverScript(['--root', demo])] });
   const client = new Client({ name: 'test-client', version: '1.0.0' });
   t.after(() => client.close());
   await client.connect(transport);
@@ -347,7 +371,7 @@ test('over stdio: the SDK client starts the server and runs initialize, tools/li
 test('over stdio: stdout carries protocol messages only, and a directory argument sets the root', { timeout: 60000 }, async (t) => {
   // No SDK on this side: raw lines, so anything else the server prints to
   // stdout shows up as a line that is not JSON-RPC.
-  const child = spawn(process.execPath, [bin, 'mcp', demo], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, ['-e', serverScript([demo])], { stdio: ['pipe', 'pipe', 'pipe'] });
   t.after(() => child.kill());
   let out = '';
   let err = '';
@@ -383,13 +407,11 @@ test('over stdio: stdout carries protocol messages only, and a directory argumen
   assert.equal(err, '', `the server wrote to stderr:\n${err}`);
 });
 
-test('the mcp subcommand refuses a bad root or option and leaves the exit code to the shell', () => {
-  const missing = spawnSync(process.execPath, [bin, 'mcp', '--root', path.join(os.tmpdir(), 'acd-mcp-no-such-dir')], { encoding: 'utf8' });
-  assert.notEqual(missing.status, 0);
-  assert.equal(missing.stdout, '');
-  assert.match(missing.stderr, /is not a directory/);
-
-  const bad = spawnSync(process.execPath, [bin, 'mcp', '--write'], { encoding: 'utf8' });
-  assert.notEqual(bad.status, 0);
-  assert.match(bad.stderr, /Unknown option: --write/);
+test('run with an injected SDK refuses a bad root or option and leaves the exit code to the caller', async () => {
+  const sdk = await serverSdk();
+  await assert.rejects(
+    mcp.run(['--root', path.join(os.tmpdir(), 'acd-mcp-no-such-dir')], { sdk }),
+    /is not a directory/
+  );
+  await assert.rejects(mcp.run(['--write'], { sdk }), /Unknown option: --write/);
 });
