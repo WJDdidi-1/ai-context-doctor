@@ -81,10 +81,16 @@ The core package 0.11.0 goes first, then the new MCP package, then the Registry 
 
 1. Check the core is on npm: `npm view ai-context-doctor version` must be `0.11.0` or newer.
 2. The first publish is manual and belongs to the owner (npm can only configure trusted publishing
-   on a package that already exists). From the repository root run `cd mcp && npm ci && npm test && npm pack`,
-   install that tarball into an empty directory with a fresh npm cache, verify the packed server
-   starts and answers an MCP client, then `npm publish <tarball>` with the owner's npm login (2FA
-   may apply).
+   on a package that already exists). Split it into two explicit parts:
+
+   **Engineering side** builds the tarball from the merged commit: `cd mcp && npm ci && npm test && npm pack`,
+   checks the pack manifest, installs the tarball into an empty directory with a fresh npm cache,
+   and runs an official MCP SDK client roundtrip against it. Record the tarball filename, size and
+   SHA-256 in the handoff.
+
+   **Owner side** verifies that SHA-256, runs `npm publish /absolute/path/to/<tarball>` with the
+   owner's npm login (2FA may apply), confirms `npm view ai-context-doctor-mcp version` is `0.11.0`,
+   and then configures the trusted publisher on the npm package settings page in step 3.
 3. In the npm package settings for `ai-context-doctor-mcp`, add the trusted publisher: GitHub
    organization/user `WJDdidi-1`, repository `ai-context-doctor`, workflow filename
    `release-mcp.yml`.
