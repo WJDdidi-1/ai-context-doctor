@@ -1,3 +1,27 @@
+## 0.38.5
+
+- **Depends on `ai-context-doctor` `^0.11.0`** (was `^0.9.2`); the lockfile
+  resolves 0.11.0 (was 0.9.3). The range stopped before 0.10 because every
+  0.10.x core carried the official MCP SDK as a runtime dependency that this
+  plugin does not use. The core moved its server to the separate
+  `ai-context-doctor-mcp` package in 0.11.0, so the core installs as one
+  package again and the range can follow the repository's own line.
+- **Binary files are held back as a category from strength 4 on.** At
+  `Strong` (4) and `Strict` (5) the conversation guard refuses a file with a
+  binary extension, such as `docs/logo.png`, with the reason `binary file,
+  held back by this strength`. A binary file over the size limit is still
+  refused for its size, as the CLI report has it. The core shipped the rule
+  in 0.11.0; the guard's code for it reached the default branch after 0.38.4
+  and is published here for the first time. The guard now reads the
+  category's id from the core instead of spelling it out, and the tests for
+  the rule no longer skip on a core that lacks the category: the declared
+  range allows none.
+- **A file name without letters no longer stops the guard.** With the 0.9.3
+  core, a read of a file named `-` or `-.js` in the root of the repository
+  threw `Cannot read properties of undefined (reading 'startsWith')` at
+  strengths 3 and 4. The core fixed that in 0.10.1, which the old range did
+  not reach.
+
 ## 0.38.4
 
 - **The file tree suggests `/generated/` for a generated folder at the root
