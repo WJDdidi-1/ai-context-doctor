@@ -17,6 +17,20 @@ const mcp = require('../lib/mcp');
 const bin = path.join(__dirname, '..', 'bin', 'ai-context-doctor.js');
 const demo = path.join(__dirname, '..', 'demo-ai-context-noise-repo');
 
+function mcpServerScript(args) {
+  const mcpPath = path.join(__dirname, '..', 'lib', 'mcp.js');
+  return `(async () => {
+    const [{ Server }, types, { StdioServerTransport }] = await Promise.all([
+      import('@modelcontextprotocol/sdk/server/index.js'),
+      import('@modelcontextprotocol/sdk/types.js'),
+      import('@modelcontextprotocol/sdk/server/stdio.js')
+    ]);
+    await require(${JSON.stringify(mcpPath)}).run(${JSON.stringify(args)}, {
+      sdk: { Server, ListToolsRequestSchema: types.ListToolsRequestSchema, CallToolRequestSchema: types.CallToolRequestSchema, StdioServerTransport }
+    });
+  })().catch((error) => { console.error(error.message); process.exit(1); });`;
+}
+
 const group = (value) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 function makeDir(t, files) {
@@ -162,7 +176,7 @@ test('MCP: both tools carry annotations.readOnlyHint and no hint that was not me
 
 test('MCP: tools/list over stdio returns the read-only annotation, asked with raw JSON-RPC', { timeout: 30000 }, async (t) => {
   // No SDK on this side: the same lines any client sends.
-  const child = spawn(process.execPath, [bin, 'mcp', demo], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, ['-e', mcpServerScript([demo])], { stdio: ['pipe', 'pipe', 'pipe'] });
   t.after(() => child.kill());
   let out = '';
   child.stdout.on('data', (chunk) => { out += chunk; });

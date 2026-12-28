@@ -245,12 +245,14 @@ test('constraint 5: the text and the JSON of --explain agree on a binary file at
 
 test('constraint 5: MCP scan_repository counts binary files under `binary` at strength 4', async (t) => {
   const dir = fixture(t, files);
-  const [{ Client }, { InMemoryTransport }] = await Promise.all([
+  const [{ Client }, { InMemoryTransport }, { Server }, { ListToolsRequestSchema, CallToolRequestSchema }] = await Promise.all([
     import('@modelcontextprotocol/sdk/client/index.js'),
-    import('@modelcontextprotocol/sdk/inMemory.js')
+    import('@modelcontextprotocol/sdk/inMemory.js'),
+    import('@modelcontextprotocol/sdk/server/index.js'),
+    import('@modelcontextprotocol/sdk/types.js')
   ]);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  const server = await mcp.createMcpServer({ root: dir, version: 'test' });
+  const server = mcp.createMcpServer({ root: dir, version: 'test', sdk: { Server, ListToolsRequestSchema, CallToolRequestSchema } });
   const client = new Client({ name: 'test-client', version: '1.0.0' });
   await server.connect(serverSide);
   t.after(() => Promise.all([client.close(), server.close()]));
@@ -329,12 +331,14 @@ test('review-named binaries: at strength 4 and 5 the report, the grouped view an
 
 test('review-named binaries: MCP scan_repository counts them under `binary` at strength 4 and 5', async (t) => {
   const dir = fixture(t, namedBinaries);
-  const [{ Client }, { InMemoryTransport }] = await Promise.all([
+  const [{ Client }, { InMemoryTransport }, { Server }, { ListToolsRequestSchema, CallToolRequestSchema }] = await Promise.all([
     import('@modelcontextprotocol/sdk/client/index.js'),
-    import('@modelcontextprotocol/sdk/inMemory.js')
+    import('@modelcontextprotocol/sdk/inMemory.js'),
+    import('@modelcontextprotocol/sdk/server/index.js'),
+    import('@modelcontextprotocol/sdk/types.js')
   ]);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  const server = await mcp.createMcpServer({ root: dir, version: 'test' });
+  const server = mcp.createMcpServer({ root: dir, version: 'test', sdk: { Server, ListToolsRequestSchema, CallToolRequestSchema } });
   const client = new Client({ name: 'test-client', version: '1.0.0' });
   await server.connect(serverSide);
   t.after(() => Promise.all([client.close(), server.close()]));

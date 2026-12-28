@@ -11,16 +11,20 @@ const { evaluateAiignore } = require('../lib/aiignore');
 
 const args = process.argv.slice(2);
 
-// `mcp` is not a scan: it starts the read-only MCP server over stdio
-// (lib/mcp.js). It shares this entry point, so `npx ai-context-doctor mcp` is
-// the one way to start it and there is no second bin to install. The `return`
-// is at the top level, which works because Node wraps a CommonJS file in a
-// function.
+// `mcp` is not a scan: in 0.11.0 the read-only MCP server moved to the separate
+// `ai-context-doctor-mcp` package, which carries the SDK. Print the migration
+// notice and exit non-zero instead of trying to load a dependency we no longer
+// ship. The `return` is at the top level, which works because Node wraps a
+// CommonJS file in a function.
 if (args[0] === 'mcp') {
-  require('../lib/mcp').run(args.slice(1)).catch((error) => {
-    console.error(error.message);
-    process.exit(1);
-  });
+  console.error('The `mcp` subcommand moved to the separate `ai-context-doctor-mcp` package in 0.11.0.');
+  console.error('');
+  console.error('Run the MCP server with:');
+  console.error('  npx -y ai-context-doctor-mcp [directory]');
+  console.error('  npx -y ai-context-doctor@0.10.2 mcp [directory]');
+  console.error('');
+  console.error('The second command keeps the old entry point on 0.10.x. The scan itself is unchanged: npx -y ai-context-doctor [directory]');
+  process.exit(1);
   return;
 }
 
@@ -95,7 +99,7 @@ function printHelp() {
   console.log('Usage:');
   console.log('  npx -y ai-context-doctor [directory]');
   console.log('  npx -y ai-context-doctor [directory] --explain <path>');
-  console.log('  npx -y ai-context-doctor mcp [directory]   Start the read-only MCP server instead.');
+  console.log('  npx -y ai-context-doctor-mcp [directory]   Start the read-only MCP server (separate package; 0.10.x fallback: ai-context-doctor@0.10.2 mcp).');
   console.log('');
   console.log('Options:');
   console.log('  --help      Show this help.');

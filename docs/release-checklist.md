@@ -75,6 +75,14 @@ release that never reached the index, a release that got no GitHub Release, and 
   page does not say which commit a version was built from. 0.3.0 and 0.3.1 were tagged after the
   fact on 2026-12-27.
 
+### 0.11.0 order: `ai-context-doctor-mcp`
+
+For 0.11.0, publish the core package first: `ai-context-doctor@0.11.0` must be on npm before the
+new `ai-context-doctor-mcp` package can generate its lockfile against `^0.11.0`, pass CI, and make
+its one-time owner-run first publish from `mcp/`. Once the new package is live, trigger the
+**Publish to MCP Registry** workflow (`.github/workflows/publish-mcp.yml`) by hand to update the
+Registry entry; the entry does not move on its own.
+
 ## Plugin release: `dsh-aiignore` in `plugin/`
 
 The same shape, with the plugin's own version, tag prefix and workflow.
