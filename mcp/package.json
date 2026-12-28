@@ -1,0 +1,43 @@
+{
+  "name": "ai-context-doctor-mcp",
+  "version": "0.11.0",
+  "description": "Read-only MCP server for ai-context-doctor: flags repository files an AI coding agent can skip and suggests .aiignore rules",
+  "license": "Apache-2.0",
+  "mcpName": "io.github.WJDdidi-1/ai-context-doctor",
+  "bin": {
+    "ai-context-doctor-mcp": "bin/ai-context-doctor-mcp.js"
+  },
+  "main": "lib/index.js",
+  "files": [
+    "bin/",
+    "lib/",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "pack:check": "npm pack --dry-run",
+    "prepublishOnly": "npm test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WJDdidi-1/ai-context-doctor.git",
+    "directory": "mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/WJDdidi-1/ai-context-doctor/issues"
+  },
+  "homepage": "https://github.com/WJDdidi-1/ai-context-doctor#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "ai-context-doctor": "^0.11.0",
+    "@modelcontextprotocol/sdk": "^1.32.3"
+  }
+}

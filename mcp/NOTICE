@@ -1,0 +1,9 @@
+ai-context-doctor-mcp
+Copyright 2026 WJDdidi-1
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It was written from scratch for this repository and contains no third-party
+source code. Its runtime dependencies are `ai-context-doctor`, from this same
+repository, and the official `@modelcontextprotocol/sdk`; each is distributed
+under its own license.
