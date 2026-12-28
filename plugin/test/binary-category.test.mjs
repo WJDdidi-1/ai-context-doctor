@@ -7,15 +7,11 @@ import test from 'node:test';
 process.env.DSH_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'aiignore-home-'));
 
 import { decideRead, formatDenial } from '../index.js';
-import { LEVELS, levelBlocksCategory } from 'ai-context-doctor';
 
 // Binary files are a category from strength 4 on. The guard decides from the
 // extension alone, the way the CLI report does, and never reads the content.
-//
-// The plugin declares a core range that still allows 0.9.2 and 0.9.3, whose
-// strengths list no binary category. The suite runs against those too (CI and
-// release-plugin.yml), so the tests that need the category say so and skip
-// there, and one test pins what the guard does without it.
+// Every core the declared range allows lists the category, so none of these
+// tests has to skip.
 function fixture(t, files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aiignore-binary-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -27,9 +23,6 @@ function fixture(t, files) {
   return root;
 }
 
-const hasBinaryCategory = levelBlocksCategory(LEVELS[3], 'binary');
-const withoutCategory = hasBinaryCategory ? false : 'this core lists no binary category: its strengths do not hold binary files back';
-
 const files = {
   'src/app.js': 'x'.repeat(2000),
   // ASCII text under a binary extension: still binary.
@@ -38,7 +31,7 @@ const files = {
   'docs/blob.txt': '\0'.repeat(5000)
 };
 
-test('the guard refuses a binary file at strength 4 and 5, and says why', { skip: withoutCategory }, (t) => {
+test('the guard refuses a binary file at strength 4 and 5, and says why', (t) => {
   const root = fixture(t, files);
   for (const level of [4, 5]) {
     const decision = decideRead({ root, filePath: 'docs/logo.png', level });
@@ -65,7 +58,6 @@ test('a binary file with an environment-like name gets the same answer as the CL
   for (const level of [1, 2, 3]) {
     assert.equal(decideRead({ root, filePath: '.env.png', level }).block, false, `strength ${level}`);
   }
-  if (!hasBinaryCategory) return;
   for (const level of [4, 5]) {
     for (const file of ['.env.png', '.env.example.png']) {
       const decision = decideRead({ root, filePath: file, level });
@@ -81,11 +73,4 @@ test('a binary file over the size limit is refused for its size, as the CLI repo
   const decision = decideRead({ root, filePath: 'big.png', level: 4 });
   assert.equal(decision.block, true);
   assert.match(decision.reason, /larger than the strong limit/);
-});
-
-test('on a core whose strengths list no binary category, the guard lets a binary file through at 4 and 5', { skip: hasBinaryCategory ? 'this core lists the binary category' : false }, (t) => {
-  const root = fixture(t, files);
-  for (const level of [4, 5]) {
-    assert.equal(decideRead({ root, filePath: 'docs/logo.png', level }).block, false, `strength ${level}`);
-  }
 });
