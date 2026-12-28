@@ -138,6 +138,25 @@ jobs:
           npm run check
           npm test
 
+  mcp:
+    name: MCP package (ubuntu, Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        working-directory: mcp
+        run: npm ci
+
+      - name: Test the MCP package
+        working-directory: mcp
+        run: npm test
+
   market:
     name: Market index (ubuntu, Node 22)
     runs-on: ubuntu-latest

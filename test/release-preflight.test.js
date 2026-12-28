@@ -58,7 +58,7 @@ function makeFixture(t, { gitInit = true } = {}) {
   });
   writeJson(dir, 'server.json', {
     version: '1.2.3',
-    packages: [{ identifier: 'ai-context-doctor', version: '1.2.3' }],
+    packages: [{ identifier: 'ai-context-doctor-mcp', version: '1.2.3' }],
   });
   write(dir, 'CHANGELOG.md', '# Changelog\n\n## 1.2.3\n\n- A change.\n\n## 1.2.2\n\n- Older.\n');
   writeJson(dir, 'plugin/package.json', { name: 'dsh-aiignore', version: '0.5.0' });
@@ -69,6 +69,14 @@ function makeFixture(t, { gitInit = true } = {}) {
     packages: { '': { name: 'dsh-aiignore', version: '0.5.0' } },
   });
   write(dir, 'plugin/CHANGELOG.md', '# Changelog\n\n## 0.5.0\n\n- A change.\n');
+  writeJson(dir, 'mcp/package.json', { name: 'ai-context-doctor-mcp', version: '1.2.3' });
+  writeJson(dir, 'mcp/package-lock.json', {
+    name: 'ai-context-doctor-mcp',
+    version: '1.2.3',
+    lockfileVersion: 3,
+    packages: { '': { name: 'ai-context-doctor-mcp', version: '1.2.3' } },
+  });
+  write(dir, 'mcp/CHANGELOG.md', '# Changelog\n\n## 1.2.3\n\n- A change.\n');
   write(dir, '.github/workflows/release.yml', [
     'name: Release',
     'on:',
@@ -87,6 +95,18 @@ function makeFixture(t, { gitInit = true } = {}) {
     'on:',
     '  push:',
     '    tags: ["plugin-v*"]',
+    'jobs:',
+    '  publish:',
+    '    steps:',
+    '      - run: npm ci',
+    '      - run: npm test',
+    '',
+  ].join('\n'));
+  write(dir, '.github/workflows/release-mcp.yml', [
+    'name: Release MCP package',
+    'on:',
+    '  push:',
+    '    tags: ["mcp-v*"]',
     'jobs:',
     '  publish:',
     '    steps:',
@@ -123,8 +143,13 @@ test('offline preflight passes on a consistent fixture and lists every version',
     'plugin/package.json: version 0.5.0',
     'plugin/package-lock.json: top-level "0.5.0", packages[""].version "0.5.0"',
     'plugin/CHANGELOG.md: heading "## 0.5.0" exists',
+    'mcp/package.json: version 1.2.3',
+    'mcp/package-lock.json: top-level "1.2.3", packages[""].version "1.2.3"',
+    'mcp/CHANGELOG.md: heading "## 1.2.3" exists',
+    'server.json: version "1.2.3", packages[0].version "1.2.3"',
     '.github/workflows/release.yml: install at line 8',
     '.github/workflows/release-plugin.yml: install at line 8',
+    '.github/workflows/release-mcp.yml: install at line 8',
     'Preflight passed.',
   ]) {
     assert.ok(result.stdout.includes(expected), `missing output: ${expected}\n${result.stdout}`);
@@ -137,8 +162,19 @@ test('a package.json version mismatch fails and names the files', (t) => {
   const result = runCli([], dir);
   assert.notEqual(result.status, 0);
   assert.match(result.stdout, /package-lock\.json: .*expected 1\.2\.4/);
-  assert.match(result.stdout, /server\.json: .*expected 1\.2\.4/);
   assert.match(result.stdout, /CHANGELOG\.md: no "## 1\.2\.4"/);
+  assert.match(result.stdout, /\[PASS\] server\.json: version "1\.2\.3", packages\[0\]\.version "1\.2\.3"/);
+});
+
+test('mcp package.json version mismatch fails and names mcp files and server.json', (t) => {
+  const dir = makeFixture(t);
+  mutateJson(dir, 'mcp/package.json', (pkg) => { pkg.version = '1.2.4'; });
+  const result = runCli([], dir);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout, /mcp\/package-lock\.json: .*expected 1\.2\.4/);
+  assert.match(result.stdout, /mcp\/CHANGELOG\.md: no "## 1\.2\.4" heading/);
+  assert.match(result.stdout, /server\.json: .*expected 1\.2\.4/);
+  assert.match(result.stdout, /server\.json: .*packages\[0\]\.version "1\.2\.3" != mcp\/package\.json "1\.2\.4"/);
 });
 
 test('only packages[""].version wrong in the lockfile fails, naming package-lock.json', (t) => {
@@ -154,7 +190,7 @@ test('only packages[0].version wrong in server.json fails, naming server.json', 
   mutateJson(dir, 'server.json', (server) => { server.packages[0].version = '1.2.4'; });
   const result = runCli([], dir);
   assert.notEqual(result.status, 0);
-  assert.match(result.stdout, /server\.json: .*packages\[0\]\.version "1\.2\.4" != package\.json "1\.2\.3"/);
+  assert.match(result.stdout, /server\.json: .*packages\[0\]\.version "1\.2\.4" != mcp\/package\.json "1\.2\.3"/);
 });
 
 test('a missing CHANGELOG heading fails and names CHANGELOG.md', (t) => {
@@ -172,6 +208,21 @@ test('plugin package.json and lockfile disagreement fails and names plugin files
   assert.notEqual(result.status, 0);
   assert.match(result.stdout, /plugin\/package-lock\.json: .*expected 0\.6\.0/);
   assert.match(result.stdout, /plugin\/CHANGELOG\.md: no "## 0\.6\.0" heading/);
+});
+
+test('workflow order: deleting the install step from release-mcp.yml fails', (t) => {
+  const dir = makeFixture(t);
+  write(dir, '.github/workflows/release-mcp.yml', [
+    'name: Release MCP package',
+    'jobs:',
+    '  publish:',
+    '    steps:',
+    '      - run: npm test',
+    '',
+  ].join('\n'));
+  const result = runCli([], dir);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout, /\.github\/workflows\/release-mcp\.yml: no npm install\/ci command found/);
 });
 
 test('commit messages: lowercase marker in the body fails', (t) => {
@@ -292,6 +343,8 @@ test('--tag checks nonexistent tags against HEAD and existing tags at their comm
   assert.match(fail.stdout, /--tag v1\.2\.4: .*package\.json version is 1\.2\.3, so the tag must be v1\.2\.3/);
   assert.equal(runCli(['--tag', 'plugin-v0.5.0'], dir).status, 0);
   assert.notEqual(runCli(['--tag', 'plugin-v0.5.1'], dir).status, 0);
+  assert.equal(runCli(['--tag', 'mcp-v1.2.3'], dir).status, 0);
+  assert.notEqual(runCli(['--tag', 'mcp-v1.2.4'], dir).status, 0);
   assert.notEqual(runCli(['--tag', 'nonsense'], dir).status, 0);
   git(dir, ['tag', 'v1.2.3']);
   const existing = runCli(['--tag', 'v1.2.3'], dir);
@@ -328,9 +381,10 @@ function makePostFixture(t) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   writeJson(dir, 'package.json', { name: 'ai-context-doctor', version: '1.2.3' });
   writeJson(dir, 'plugin/package.json', { name: 'dsh-aiignore', version: '0.5.0' });
+  writeJson(dir, 'mcp/package.json', { name: 'ai-context-doctor-mcp', version: '1.2.3' });
   writeJson(dir, 'server.json', {
     version: '1.2.3',
-    packages: [{ identifier: 'ai-context-doctor', version: '1.2.3' }],
+    packages: [{ identifier: 'ai-context-doctor-mcp', version: '1.2.3' }],
   });
   writeJson(dir, 'market/index.json', {
     plugins: [
@@ -362,6 +416,8 @@ function postReplies() {
     'npm view ai-context-doctor time --json': time('1.2.3'),
     'npm view dsh-aiignore version --json': ok('"0.5.0"'),
     'npm view dsh-aiignore time --json': time('0.5.0'),
+    'npm view ai-context-doctor-mcp version --json': ok('"1.2.3"'),
+    'npm view ai-context-doctor-mcp time --json': time('1.2.3'),
     'npm view dsh-plugin-toolkit version --json': ok('"0.24.0"'),
     'npm view dsh-plugin-example version --json': ok('"0.1.8"'),
     'gh release view plugin-v0.5.0 -R WJDdidi-1/ai-context-doctor --json tagName': ok('{"tagName":"plugin-v0.5.0"}'),
@@ -389,10 +445,11 @@ test('post: consistent fake registry/releases/market/server pass and print the R
   const { runPostChecks, summarize } = await loadScript();
   const { run } = fakeRunner(postReplies());
   const results = runPostChecks(dir, { run });
-  assert.deepEqual(summarize(results), { failures: 0, unknowns: 0, passes: 11 });
+  assert.deepEqual(summarize(results), { failures: 0, unknowns: 0, passes: 13 });
   assert.ok(results.some((item) => item.status === 'NOTE' && /MCP Registry/.test(item.message)));
   assert.ok(results.some((item) => item.label === 'npm ai-context-doctor@1.2.3'));
   assert.ok(results.some((item) => item.label === 'npm dsh-aiignore@0.5.0'));
+  assert.ok(results.some((item) => item.label === 'npm ai-context-doctor-mcp@1.2.3'));
   assert.ok(results.some((item) => item.label === 'market dsh-plugin-toolkit@0.24.0'));
   assert.ok(results.some((item) => item.label === 'release WJDdidi-1/dsh-plugin-toolkit plugin-v0.24.0'));
 });
@@ -480,6 +537,7 @@ test('post: server.json differing from npm latest fails; matching prints a remin
   const { runPostChecks } = await loadScript();
   const bad = runPostChecks(dir, { run: fakeRunner(postReplies()).run });
   assert.ok(bad.some((item) => item.status === 'FAIL' && item.label === 'server.json'));
+  assert.ok(bad.some((item) => item.status === 'FAIL' && item.label === 'server.json' && /npm latest for ai-context-doctor-mcp is 1\.2\.3/.test(item.message)));
   assert.ok(!bad.some((item) => item.status === 'NOTE'));
   const okDir = makePostFixture(t);
   const okResults = runPostChecks(okDir, { run: fakeRunner(postReplies()).run });

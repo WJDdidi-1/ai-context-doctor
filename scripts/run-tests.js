@@ -1,6 +1,7 @@
 'use strict';
 
-// Root test entry point: the library's tests, then the Harness plugin's.
+// Root test entry point: the library's tests, the Harness plugin's, then the
+// separate MCP package's.
 //
 // `node --test` with no arguments also discovers plugin/test/, which needs the
 // plugin's own dependency install (a different package with its own lockfile).
@@ -58,5 +59,32 @@ function runPluginSuite() {
 
 console.log(library.status === 0 ? '\nLibrary tests passed; running the plugin suite.\n' : '\nLibrary tests failed; running the plugin suite anyway.\n');
 const plugin = runPluginSuite();
-console.log(`\nExit codes — library: ${exitOf(library)}, plugin: ${plugin}`);
-process.exit(exitOf(library) !== 0 ? exitOf(library) : plugin);
+
+// ---------------------------------------------------------------------------
+// The MCP package suite.
+// ---------------------------------------------------------------------------
+
+const mcpRoot = path.join(repoRoot, 'mcp');
+
+// Same as the plugin: the package must import this checkout, not a registry
+// copy of the library. The local install for developing mcp/ puts the core
+// tarball there; replace it with the repository root while testing.
+function linkLibraryIntoMcp() {
+  const link = path.join(mcpRoot, 'node_modules', 'ai-context-doctor');
+  fs.rmSync(link, { recursive: true, force: true });
+  fs.symlinkSync(repoRoot, link, process.platform === 'win32' ? 'junction' : 'dir');
+}
+
+function runMcpSuite() {
+  if (!fs.existsSync(path.join(mcpRoot, 'node_modules'))) {
+    const install = spawnSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: mcpRoot, stdio: 'inherit', shell: process.platform === 'win32' });
+    if (install.status !== 0) return install.status === null ? 1 : install.status;
+  }
+  linkLibraryIntoMcp();
+  return exitOf(spawnSync(process.execPath, ['--test'], { cwd: mcpRoot, stdio: 'inherit' }));
+}
+
+console.log('\nRunning the MCP package suite.\n');
+const mcp = runMcpSuite();
+console.log(`\nExit codes — library: ${exitOf(library)}, plugin: ${plugin}, mcp: ${mcp}`);
+process.exit(exitOf(library) !== 0 ? exitOf(library) : plugin !== 0 ? plugin : mcp);

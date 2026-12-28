@@ -1,0 +1,72 @@
+name: Release MCP package
+
+# The first release (0.11.0) does NOT use this workflow: the owner publishes it
+# by hand, configures npm's trusted publisher for this repository and
+# release-mcp.yml on the package settings page, and then pushes a lightweight
+# `mcp-v0.11.0` tag on the commit the manual publish came from. That tag only
+# creates the GitHub Release here (the npm publish step sees the version is
+# already published and skips it). Later versions release through this
+# workflow normally.
+
+on:
+  push:
+    tags: ["mcp-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish MCP package to npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub release
+      id-token: write # OIDC token for npm trusted publishing + provenance
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check the tag matches mcp/package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          expected="mcp-v$(node -p "require('./package.json').version")"
+          if [ "$expected" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match mcp/package.json version $expected"
+            exit 1
+          fi
+
+      - name: Test the MCP package
+        run: npm test
+
+      - name: Check whether this version is already on npm
+        id: published
+        run: |
+          if npm view "$(node -p "require('./package.json').name")@$(node -p "require('./package.json').version")" version >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Already published — skipping the publish step."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish
+        if: steps.published.outputs.exists != 'true'
+        run: npm publish --provenance
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$NAME ${GITHUB_REF_NAME#mcp-v}" \
+            --generate-notes

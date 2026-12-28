@@ -48,7 +48,7 @@ jobs:
           set -euo pipefail
           server="$(node -p "require('./server.json').version")"
           npm_version="$(node -p "require('./server.json').packages[0].version")"
-          package="$(node -p "require('./package.json').version")"
+          package="$(node -p "require('./mcp/package.json').version")"
           if [ "$server" != "$package" ] || [ "$npm_version" != "$server" ]; then
             echo "::error::versions disagree: package.json $package, server.json $server, its npm package $npm_version"
             exit 1

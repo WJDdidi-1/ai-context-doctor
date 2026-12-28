@@ -77,11 +77,22 @@ release that never reached the index, a release that got no GitHub Release, and 
 
 ### 0.11.0 order: `ai-context-doctor-mcp`
 
-For 0.11.0, publish the core package first: `ai-context-doctor@0.11.0` must be on npm before the
-new `ai-context-doctor-mcp` package can generate its lockfile against `^0.11.0`, pass CI, and make
-its one-time owner-run first publish from `mcp/`. Once the new package is live, trigger the
-**Publish to MCP Registry** workflow (`.github/workflows/publish-mcp.yml`) by hand to update the
-Registry entry; the entry does not move on its own.
+The core package 0.11.0 goes first, then the new MCP package, then the Registry entry:
+
+1. Check the core is on npm: `npm view ai-context-doctor version` must be `0.11.0` or newer.
+2. The first publish is manual and belongs to the owner (npm can only configure trusted publishing
+   on a package that already exists). From the repository root run `cd mcp && npm ci && npm test && npm pack`,
+   install that tarball into an empty directory with a fresh npm cache, verify the packed server
+   starts and answers an MCP client, then `npm publish <tarball>` with the owner's npm login (2FA
+   may apply).
+3. In the npm package settings for `ai-context-doctor-mcp`, add the trusted publisher: GitHub
+   organization/user `WJDdidi-1`, repository `ai-context-doctor`, workflow filename
+   `release-mcp.yml`.
+4. For every later version: run `npm run preflight -- --tag mcp-v<version>`, push the lightweight
+   tag `mcp-v<version>`, wait for `release-mcp.yml`, then run `npm run preflight:post`.
+5. After the new package is live, trigger the **Publish to MCP Registry** workflow
+   (`.github/workflows/publish-mcp.yml`) by hand to update the Registry entry; the entry does not
+   move on its own.
 
 ## Plugin release: `dsh-aiignore` in `plugin/`
 

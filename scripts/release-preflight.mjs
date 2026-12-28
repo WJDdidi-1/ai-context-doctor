@@ -7,8 +7,8 @@
 //
 // Post mode (--post): check the published state after a release: npm time and
 // latest for each package, market/index.json entries, GitHub Releases for the
-// plugins, and server.json against the core npm latest. --post runs the
-// offline checks too.
+// plugins, and server.json against the MCP package's npm latest. --post runs
+// the offline checks too.
 //
 // No dependencies: Node built-ins only, and no YAML parser (workflow steps are
 // checked in text order, which is enough for the "install before test" bug).
@@ -26,17 +26,18 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import process from 'node:process';
 
-// Package directories checked by default. Keep this first: the future MCP
-// package will add its directory and tag prefix here.
+// Package directories checked by default.
 export const PACKAGE_DIRS = [
-  { dir: '.', tagPrefix: 'v', serverJson: true },
+  { dir: '.', tagPrefix: 'v' },
   { dir: 'plugin', tagPrefix: 'plugin-v' },
+  { dir: 'mcp', tagPrefix: 'mcp-v', serverJson: true },
 ];
 
 // Workflows whose install/test step order is checked (R3).
 export const WORKFLOW_FILES = [
   '.github/workflows/release.yml',
   '.github/workflows/release-plugin.yml',
+  '.github/workflows/release-mcp.yml',
 ];
 
 // Tag prefixes for the market index plugins. Source: docs/release-checklist.md.
@@ -133,8 +134,8 @@ export function checkPackage(root, pkg) {
     const problems = [];
     if (typeof top !== 'string' || top === '') problems.push('top-level version is missing or not a string');
     if (typeof nested !== 'string' || nested === '') problems.push('packages[""].version is missing or not a string');
-    if (expected !== null && top !== expected) problems.push(`top-level ${JSON.stringify(top)} != package.json ${JSON.stringify(expected)}`);
-    if (expected !== null && nested !== expected) problems.push(`packages[""].version ${JSON.stringify(nested)} != package.json ${JSON.stringify(expected)}`);
+    if (expected !== null && top !== expected) problems.push(`top-level ${JSON.stringify(top)} != ${pkgLabel} ${JSON.stringify(expected)}`);
+    if (expected !== null && nested !== expected) problems.push(`packages[""].version ${JSON.stringify(nested)} != ${pkgLabel} ${JSON.stringify(expected)}`);
     if (problems.length > 0) {
       results.push(fail(lockLabel, `${actual}${expected === null ? '' : `; expected ${expected}`} (${problems.join('; ')})`));
     } else {
@@ -172,8 +173,8 @@ export function checkPackage(root, pkg) {
       const problems = [];
       if (typeof top !== 'string' || top === '') problems.push('version is missing or not a string');
       if (typeof first !== 'string' || first === '') problems.push('packages[0].version is missing or not a string');
-      if (expected !== null && top !== expected) problems.push(`version ${JSON.stringify(top)} != package.json ${JSON.stringify(expected)}`);
-      if (expected !== null && first !== expected) problems.push(`packages[0].version ${JSON.stringify(first)} != package.json ${JSON.stringify(expected)}`);
+      if (expected !== null && top !== expected) problems.push(`version ${JSON.stringify(top)} != ${pkgLabel} ${JSON.stringify(expected)}`);
+      if (expected !== null && first !== expected) problems.push(`packages[0].version ${JSON.stringify(first)} != ${pkgLabel} ${JSON.stringify(expected)}`);
       if (problems.length > 0) {
         results.push(fail(serverLabel, `${actual}${expected === null ? '' : `; expected ${expected}`} (${problems.join('; ')})`));
       } else {
@@ -630,39 +631,45 @@ export function runPostChecks(root, options = {}) {
     }
   }
 
-  // R4d: server.json must match the core package's npm latest; when it does,
+  // R4d: server.json must match the MCP package's npm latest; when it does,
   // remind that the MCP Registry entry needs its own workflow run.
-  const corePkg = readJson(join(root, 'package.json'));
-  const coreName = corePkg.ok && corePkg.value ? corePkg.value.name : null;
-  if (typeof coreName !== 'string' || coreName === '') {
-    results.push(fail('server.json', 'cannot read core package.json name for server.json check'));
+  const serverPkg = PACKAGE_DIRS.find((pkg) => pkg.serverJson === true);
+  if (!serverPkg) {
+    results.push(fail('server.json', 'no package in PACKAGE_DIRS is marked serverJson'));
   } else {
-    let coreLatest = latestByPackage.has(coreName) ? latestByPackage.get(coreName) : null;
-    if (coreLatest === null) {
-      const latestResult = readNpmView(run, coreName, 'version');
-      if (latestResult.error || latestResult.status !== 0) {
-        const status = npmFailureStatus(latestResult);
-        const message = `cannot read npm latest for ${coreName}: ${runnerError(latestResult, 'npm view failed')}`;
-        results.push(status === 'FAIL' ? fail('server.json', message) : unknown('server.json', message));
-      } else {
-        coreLatest = latestOf(latestResult);
-      }
-    }
-    const serverRead = readJson(join(root, 'server.json'));
-    if (!serverRead.ok) {
-      results.push(fail('server.json', `cannot read server.json: ${serverRead.error.message}`));
-    } else if (coreLatest === null) {
-      results.push(unknown('server.json', 'cannot compare server.json without npm latest for the core package'));
+    const serverPkgLabel = packageFileLabel(serverPkg, 'package.json');
+    const serverPkgRead = readJson(join(root, serverPkg.dir, 'package.json'));
+    const serverPkgName = serverPkgRead.ok && serverPkgRead.value ? serverPkgRead.value.name : null;
+    if (typeof serverPkgName !== 'string' || serverPkgName === '') {
+      results.push(fail('server.json', `cannot read ${serverPkgLabel} name for server.json check`));
     } else {
-      const top = serverRead.value && serverRead.value.version;
-      const first = serverRead.value && Array.isArray(serverRead.value.packages)
-        ? serverRead.value.packages[0] && serverRead.value.packages[0].version
-        : undefined;
-      if (top !== coreLatest || first !== coreLatest) {
-        results.push(fail('server.json', `version ${JSON.stringify(top)}, packages[0].version ${JSON.stringify(first)}; npm latest for ${coreName} is ${coreLatest}`));
+      let serverLatest = latestByPackage.has(serverPkgName) ? latestByPackage.get(serverPkgName) : null;
+      if (serverLatest === null) {
+        const latestResult = readNpmView(run, serverPkgName, 'version');
+        if (latestResult.error || latestResult.status !== 0) {
+          const status = npmFailureStatus(latestResult);
+          const message = `cannot read npm latest for ${serverPkgName}: ${runnerError(latestResult, 'npm view failed')}`;
+          results.push(status === 'FAIL' ? fail('server.json', message) : unknown('server.json', message));
+        } else {
+          serverLatest = latestOf(latestResult);
+        }
+      }
+      const serverRead = readJson(join(root, 'server.json'));
+      if (!serverRead.ok) {
+        results.push(fail('server.json', `cannot read server.json: ${serverRead.error.message}`));
+      } else if (serverLatest === null) {
+        results.push(unknown('server.json', `cannot compare server.json without npm latest for ${serverPkgName}`));
       } else {
-        results.push(pass('server.json', `version ${top} and packages[0].version ${first} match npm latest ${coreLatest}`));
-        results.push(info(`server.json matches npm latest ${coreLatest}. The MCP Registry entry does not update itself; run the Publish to MCP Registry workflow manually.`));
+        const top = serverRead.value && serverRead.value.version;
+        const first = serverRead.value && Array.isArray(serverRead.value.packages)
+          ? serverRead.value.packages[0] && serverRead.value.packages[0].version
+          : undefined;
+        if (top !== serverLatest || first !== serverLatest) {
+          results.push(fail('server.json', `version ${JSON.stringify(top)}, packages[0].version ${JSON.stringify(first)}; npm latest for ${serverPkgName} is ${serverLatest}`));
+        } else {
+          results.push(pass('server.json', `version ${top} and packages[0].version ${first} match npm latest ${serverLatest}`));
+          results.push(info(`server.json matches npm latest ${serverLatest}. The MCP Registry entry does not update itself; run the Publish to MCP Registry workflow manually.`));
+        }
       }
     }
   }
@@ -711,7 +718,7 @@ export function usage() {
     'Usage: node scripts/release-preflight.mjs [options]',
     '',
     'Offline checks (default): package.json / package-lock.json / CHANGELOG.md',
-    'versions, core server.json versions, HEAD commit message skip instructions,',
+    'versions, mcp server.json versions, HEAD commit message skip instructions,',
     'and install-before-test step order in the release workflows.',
     '',
     'Options:',
