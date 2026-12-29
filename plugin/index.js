@@ -1381,13 +1381,14 @@ export function apply(ctx, config = {}) {
   };
 
   /**
-   * The second of two layers. Since Harness 0.2.3 the web server admits a
-   * route only for a live Peer — `required` is the default for a bare
-   * registration — so a caller without the Harness session never reaches a
-   * handler. This check is the part the plugin can test on its own: a request
-   * that names another origin is refused before it binds a workspace or reads
-   * a body. 0.2.3 is the declared floor for that reason; before it the server
-   * authenticated nothing, and this check is all a route had.
+   * The second of two layers. Since Harness 0.2.3-alpha.1 the web server
+   * admits a route only for a live Peer — `required` is the default for a
+   * bare registration — so a caller without the Harness session never reaches
+   * a handler. This check is the part the plugin can test on its own: a
+   * request that names another origin is refused before it binds a workspace
+   * or reads a body. 0.2.3-alpha.1 is the declared floor for that reason;
+   * before it the server authenticated nothing, and this check is all a route
+   * had.
    */
   const crossOrigin = (req) => {
     const origin = req.headers.origin;

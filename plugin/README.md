@@ -12,7 +12,7 @@ result for the model. Everything is local: no network, no API key, no upload.
 
 | | |
 | --- | --- |
-| DeepSeek Harness | `>= 0.2.3` — the first version whose web server admits a route only for a live session (`required` is the default for a route registered without `auth`); before it the server authenticated nothing and the plugin's own origin check was all a route had. Declared as `engines.dsh` in `package.json` and in every market-index entry, so an older Harness refuses the install instead of half-loading it. `sidebarRightTabs`, which the panel needs, arrived earlier, in 0.2.0 |
+| DeepSeek Harness | `>= 0.2.3-alpha.1` — the first pre-release whose web server admits a route only for a live session (`required` is the default for a route registered without `auth`); before it the server authenticated nothing and the plugin's own origin check was all a route had. Declared as `engines.dsh` in `package.json` and in the market-index entry for this version (earlier entries keep the range they shipped with), so an older Harness refuses the install instead of half-loading it. `sidebarRightTabs`, which the panel needs, arrived earlier, in 0.2.0 |
 | Node.js | `>= 22` — the `ai-context-doctor` package it depends on requires it; the Host half uses `node:test` and `structuredClone` |
 | Permissions | none. No network, no API key, no telemetry; it reads the workspace and writes `.aiignore` and `.aiignore.policy.json` |
 
@@ -217,11 +217,11 @@ answer for the most recently scanned workspace and set `no-store`; the only one
 that returns file bytes is the upload thumbnail, and it only ever returns an
 image the user already handed to this session. The Host half installs them through `ctx.inject(['webServer'])`,
 so a profile without a web server still gets the read guard — it just has no panel.
-Access to these routes has two layers. The first is the Harness's: since 0.2.3
-its web server admits a route only for a live session (`required` is the
-default for a route registered without `auth`), so a request that carries no
-Harness session never reaches a handler — that is why 0.2.3 is the declared
-floor. The second is the plugin's own: every route refuses a request that
+Access to these routes has two layers. The first is the Harness's: since
+0.2.3-alpha.1 its web server admits a route only for a live session (`required`
+is the default for a route registered without `auth`), so a request that
+carries no Harness session never reaches a handler — that is why
+0.2.3-alpha.1 is the declared floor. The second is the plugin's own: every route refuses a request that
 names another origin before it binds a workspace, reads a body or returns a
 byte, and one test sends a cross-origin `GET` and `POST` to all twenty-two to
 keep it that way. Like every `ctx.webServer` route they still inherit the

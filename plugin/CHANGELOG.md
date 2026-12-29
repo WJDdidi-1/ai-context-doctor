@@ -14,11 +14,14 @@
   cross-origin `POST` to all twenty-two routes and fails if any of them gets
   past its origin check; a new route has to be added to the count. The README
   said twenty-one and listed nineteen; it now lists all twenty-two.
-- **The declared Harness range is `>=0.2.3`** (was `>=0.2.0`). From 0.2.3 the
-  Harness web server admits a route only for a live session — `required` is
-  the default for a route registered without `auth` — so a request without
-  the Harness session never reaches these handlers. Before 0.2.3 the server
-  authenticated nothing, and the plugin's own check was all a route had.
+- **The declared Harness range is `>=0.2.3-alpha.1`** (was `>=0.2.0`). From
+  that pre-release on the Harness web server admits a route only for a live
+  session — `required` is the default for a route registered without `auth` —
+  so a request without the Harness session never reaches these handlers.
+  Before it the server authenticated nothing, and the plugin's own check was
+  all a route had. The bound is the pre-release itself, not `0.2.3`: the
+  Harness matches with prereleases included, and `0.2.3-alpha.1` sorts below
+  `0.2.3`, so `>=0.2.3` would have refused the very hosts it names.
   `sidebarRightTabs`, which the panel needs, arrived in 0.2.0 and is
   unaffected.
 
