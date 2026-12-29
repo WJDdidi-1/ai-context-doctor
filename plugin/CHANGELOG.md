@@ -16,8 +16,8 @@
   said twenty-one and listed nineteen; it now lists all twenty-two.
 - **The declared Harness range is `>=0.2.3-alpha.1`** (was `>=0.2.0`). From
   that pre-release on the Harness web server admits a route only for a live
-  session — `required` is the default for a route registered without `auth` —
-  so a request without the Harness session never reaches these handlers.
+  Peer — `required` is the default for a route registered without `auth` —
+  so a request without one never reaches these handlers.
   Before it the server authenticated nothing, and the plugin's own check was
   all a route had. The bound is the pre-release itself, not `0.2.3`: the
   Harness matches with prereleases included, and `0.2.3-alpha.1` sorts below
