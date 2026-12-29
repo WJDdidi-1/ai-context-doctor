@@ -216,8 +216,9 @@ test('every route refuses a cross-origin caller, reads and writes alike', () => 
   const root = tempWorkspace();
   const { routes } = harnessWith({ agents: workspaceOf(root) });
 
-  // The Harness admits a route only for a live session from 0.2.3 on; this is
-  // the layer the plugin owns, so a new route joins the count and the loop.
+  // The Harness admits a route only for a live Peer from 0.2.3-alpha.1 on;
+  // this is the layer the plugin owns, so a new route joins the count and the
+  // loop.
   assert.equal(routes.size, 22);
   for (const [routePath, handler] of routes) {
     let refused = 0;
