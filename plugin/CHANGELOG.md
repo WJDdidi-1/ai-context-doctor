@@ -1,3 +1,30 @@
+## 0.38.6
+
+- **The notes route refuses a cross-origin caller like every other route.**
+  `POST /aiignore/notes` used to check the `Origin` header only when
+  `readPolicy` was `deny`, and `GET /aiignore/notes` did not check it at all,
+  so under the default policy a page on another origin could overwrite the
+  note the agent is read. Both methods also bound the workspace named in
+  `?cwd=` before looking at the header. They now answer
+  `403 cross-origin` before binding anything.
+- **The upload route refuses a cross-origin caller.** `GET /aiignore/upload`
+  had no origin check. It is the one route that returns file bytes: a
+  thumbnail of an image the user handed to the session.
+- **One test covers every route.** It sends a cross-origin `GET` and a
+  cross-origin `POST` to all twenty-two routes and fails if any of them gets
+  past its origin check; a new route has to be added to the count. The README
+  said twenty-one and listed nineteen; it now lists all twenty-two.
+- **The declared Harness range is `>=0.2.3-alpha.1`** (was `>=0.2.0`). From
+  that pre-release on the Harness web server admits a route only for a live
+  session — `required` is the default for a route registered without `auth` —
+  so a request without the Harness session never reaches these handlers.
+  Before it the server authenticated nothing, and the plugin's own check was
+  all a route had. The bound is the pre-release itself, not `0.2.3`: the
+  Harness matches with prereleases included, and `0.2.3-alpha.1` sorts below
+  `0.2.3`, so `>=0.2.3` would have refused the very hosts it names.
+  `sidebarRightTabs`, which the panel needs, arrived in 0.2.0 and is
+  unaffected.
+
 ## 0.38.5
 
 - **Depends on `ai-context-doctor` `^0.11.0`** (was `^0.9.2`); the lockfile
