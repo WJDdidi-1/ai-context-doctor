@@ -212,6 +212,52 @@ test('reads refuse a cross-origin caller', () => {
   assert.equal(response.status, 403);
 });
 
+test('every route refuses a cross-origin caller, reads and writes alike', () => {
+  const root = tempWorkspace();
+  const { routes } = harnessWith({ agents: workspaceOf(root) });
+
+  // The Harness admits a route only for a live session from 0.2.3 on; this is
+  // the layer the plugin owns, so a new route joins the count and the loop.
+  assert.equal(routes.size, 22);
+  for (const [routePath, handler] of routes) {
+    let refused = 0;
+    for (const method of ['GET', 'POST']) {
+      const response = fakeResponse();
+      handler(fakeRequest({ method, url: routePath, origin: 'http://evil.example' }), response);
+      // 405 means the route does not serve that method; it never got further.
+      assert.ok(response.status === 403 || response.status === 405, `${method} ${routePath} answered ${response.status}`);
+      if (response.status === 403) {
+        refused += 1;
+        assert.equal(JSON.parse(response.body).error, 'cross-origin', `${method} ${routePath}`);
+      }
+    }
+    assert.ok(refused >= 1, `${routePath} serves at least one method, and each must be refused`);
+  }
+});
+
+test('a refused notes request binds no workspace and writes no note', () => {
+  const root = tempWorkspace();
+  const other = tempWorkspace();
+  const { routes } = harnessWith({ agents: workspaceOf(root) });
+  const first = fakeResponse();
+  routes.get('/aiignore/notes')(fakeRequest({ url: '/aiignore/notes' }), first);
+  assert.equal(first.status, 200);
+
+  const asked = `/aiignore/notes?cwd=${encodeURIComponent(other)}`;
+  const refusedRead = fakeResponse();
+  routes.get('/aiignore/notes')(fakeRequest({ url: asked, origin: 'http://evil.example' }), refusedRead);
+  assert.equal(refusedRead.status, 403);
+  const refusedWrite = fakeResponse();
+  routes.get('/aiignore/notes')(fakeRequest({ method: 'POST', url: asked, origin: 'http://evil.example' }), refusedWrite);
+  assert.equal(refusedWrite.status, 403);
+
+  // The panel still answers for its own workspace: the refused pair moved nothing.
+  const after = fakeResponse();
+  routes.get('/aiignore/report')(fakeRequest({ url: '/aiignore/report' }), after);
+  assert.equal(after.status, 200);
+  assert.equal(JSON.parse(after.body).workspace, root);
+});
+
 test('known workspaces come from the app store and skip missing folders', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'aiignore-home-'));
   const kept = fs.mkdtempSync(path.join(os.tmpdir(), 'aiignore-ws-'));

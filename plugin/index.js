@@ -1380,7 +1380,15 @@ export function apply(ctx, config = {}) {
     }
   };
 
-  /** Same-origin only: these routes have no authentication of their own. */
+  /**
+   * The second of two layers. Since Harness 0.2.3 the web server admits a
+   * route only for a live Peer — `required` is the default for a bare
+   * registration — so a caller without the Harness session never reaches a
+   * handler. This check is the part the plugin can test on its own: a request
+   * that names another origin is refused before it binds a workspace or reads
+   * a body. 0.2.3 is the declared floor for that reason; before it the server
+   * authenticated nothing, and this check is all a route had.
+   */
   const crossOrigin = (req) => {
     const origin = req.headers.origin;
     return typeof origin === 'string' && origin.length > 0 && origin !== `http://${req.headers.host}`;
@@ -1800,17 +1808,15 @@ export function apply(ctx, config = {}) {
   };
 
   const notesHandler = (req, res) => {
+    if (req.method !== 'GET' && req.method !== 'POST') return sendJson(res, 405, { error: 'method-not-allowed' });
+    // Refuse before binding: a refused request must not move the panel to a
+    // directory the caller named, nor reach the note the agent is read.
+    if (crossOrigin(req) === true) return sendJson(res, 403, { error: 'cross-origin' });
     // The note belongs to the conversation's own directory, not to whichever
     // one was scanned last.
     bindWorkspace(req);
-    if (req.method !== 'GET' && req.method !== 'POST') return sendJson(res, 405, { error: 'method-not-allowed' });
     if (latestCwd === undefined) return sendJson(res, 404, { error: 'nothing-scanned' });
     if (req.method === 'GET') return sendJson(res, 200, { notes: readNotes(latestCwd) });
-
-    if (options.readPolicy === 'deny' && typeof req.headers.origin === 'string') {
-      const expected = `http://${req.headers.host}`;
-      if (req.headers.origin !== expected) return sendJson(res, 403, { error: 'cross-origin' });
-    }
 
     let body = '';
     req.on('data', (chunk) => {
@@ -1846,6 +1852,7 @@ export function apply(ctx, config = {}) {
 
   const uploadHandler = (req, res) => {
     if (req.method !== 'GET') return sendJson(res, 405, { error: 'method-not-allowed' });
+    if (crossOrigin(req) === true) return sendJson(res, 403, { error: 'cross-origin' });
     const url = new URL(req.url, 'http://localhost');
     const found = uploadFile(url.searchParams.get('digest') || '');
     if (found === null) return sendJson(res, 404, { error: 'no-such-upload' });

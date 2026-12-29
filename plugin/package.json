@@ -1,6 +1,6 @@
 {
   "name": "dsh-aiignore",
-  "version": "0.38.5",
+  "version": "0.38.6",
   "description": "See what a conversation feeds the model, what your rules keep out, and what one click would change.",
   "license": "Apache-2.0",
   "type": "module",
@@ -58,7 +58,7 @@
   },
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.2.0"
+    "dsh": ">=0.2.3"
   },
   "keywords": [
     "dsh-plugin",
