@@ -224,11 +224,12 @@ a live Peer never reaches a handler — that is why 0.2.3-alpha.1 is the
 declared floor. The second is the plugin's own: every route answers a
 cross-origin request before it binds a workspace or reads a body. A
 cross-origin request to a method the route serves gets `403 cross-origin`;
-one to a method it does not serve still gets `405` without running anything.
-One test sends a cross-origin `GET` and `POST` to all twenty-two and fails if
-a served method gets past the check. Like every `ctx.webServer` route they
-still inherit the loopback bind of the Harness and must not be exposed to a
-network.
+a method the route does not serve gets `405` without running anything —
+except `/aiignore/policy`, which checks the origin first and answers `403`
+to every cross-origin method. One test sends a cross-origin `GET` and
+`POST` to all twenty-two and fails if a served method gets past the check.
+Like every `ctx.webServer` route they still inherit the loopback bind of
+the Harness and must not be exposed to a network.
 
 ![The Protection tab, dark theme](https://raw.githubusercontent.com/WJDdidi-1/ai-context-doctor/main/docs/assets/panel-protection-dark.png)
 
