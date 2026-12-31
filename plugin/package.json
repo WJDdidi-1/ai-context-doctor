@@ -72,7 +72,7 @@
     "sidebar"
   ],
   "devDependencies": {
-    "dsh-plugin-toolkit": "^0.2.2",
+    "dsh-plugin-toolkit": "^0.24.0",
     "jsdom": "^27.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
